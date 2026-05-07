@@ -1,0 +1,60 @@
+package com.redevo.autominutes.service;
+
+import com.redevo.autominutes.dto.UserDto;
+import com.redevo.autominutes.dto.UserFilter;
+import com.redevo.autominutes.model.User;
+import com.redevo.autominutes.repository.UserRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class UserService {
+
+    private final UserRepository userRepository;
+
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+
+    public List<User> getUsersByFilter(UserFilter filter) {
+        if (filter.getStatus() != null) {
+            return userRepository.findByStatus(filter.getStatus());
+        }
+        if (filter.getIsAdmin() != null) {
+            return userRepository.findByIsAdmin(filter.getIsAdmin());
+        }
+        return userRepository.findAll();
+    }
+
+    public User createUser(UserDto dto) {
+        User user = new User();
+        user.setName(dto.getName());
+        user.setEmail(dto.getEmail());
+        user.setPassword(dto.getPassword());
+        user.setIsAdmin(dto.getIsAdmin());
+        user.setStatus(dto.getStatus());
+        return userRepository.save(user);
+    }
+
+    public User updateUser(Long id, UserDto dto) {
+        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found: " + id));
+        user.setName(dto.getName());
+        user.setEmail(dto.getEmail());
+        user.setPassword(dto.getPassword());
+        user.setIsAdmin(dto.getIsAdmin());
+        user.setStatus(dto.getStatus());
+        return userRepository.save(user);
+    }
+
+    public void deleteUser(Long id) {
+        if (!userRepository.existsById(id)) {
+            throw new RuntimeException("User not found: " + id);
+        }
+        userRepository.deleteById(id);
+    }
+}
