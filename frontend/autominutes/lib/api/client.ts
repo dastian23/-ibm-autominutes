@@ -3,9 +3,7 @@ import { ApiError } from './errors'
 function getBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_API_BASE_URL
   if (!raw) {
-    throw new Error(
-      'NEXT_PUBLIC_API_BASE_URL is not set.',
-    )
+    throw new Error('NEXT_PUBLIC_API_BASE_URL is not set.')
   }
   return raw.replace(/\/+$/, '')
 }
@@ -27,6 +25,7 @@ async function request<T>(
   try {
     response = await fetch(url, {
       method,
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
@@ -50,8 +49,7 @@ async function request<T>(
   if (contentType.includes('application/json')) {
     try {
       parsed = await response.json()
-    } catch {
-    }
+    } catch {}
   }
 
   if (!response.ok) {
