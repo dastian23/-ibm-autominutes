@@ -25,7 +25,6 @@ public class MeetingUser {
     private String role;
 
     // Automatically set to current utc+0 time when a new association is created
-    @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
     public MeetingUser() {}

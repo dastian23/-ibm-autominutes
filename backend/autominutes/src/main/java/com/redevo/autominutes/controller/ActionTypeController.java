@@ -32,11 +32,6 @@ public class ActionTypeController {
         return actionTypeService.getActionTypeById(id);
     }
 
-    // GET /api/action-types/filter?name=summarize&prompt=meeting
-    @GetMapping("/filter")
-    public List<ActionType> getActionTypesByFilter(ActionTypeFilter filter) {
-        return actionTypeService.getActionTypesByFilter(filter);
-    }
 
     // POST /api/action-types
     @PostMapping

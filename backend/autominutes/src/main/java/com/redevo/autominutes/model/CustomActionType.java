@@ -17,7 +17,6 @@ public class CustomActionType {
     private String prompt;
 
     // Automatically set to current utc+0 time when a new custom action type is created
-    @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
     public CustomActionType() {}

@@ -17,10 +17,12 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
+    // Operation: Get all users
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
 
+    // Operation: Get all users by filter
     public List<User> getUsersByFilter(UserFilter filter) {
         if (filter.getStatus() != null) {
             return userRepository.findByStatus(filter.getStatus());
@@ -31,26 +33,29 @@ public class UserService {
         return userRepository.findAll();
     }
 
+    // Operation: Create a new user
     public User createUser(UserDto dto) {
         User user = new User();
         user.setName(dto.getName());
         user.setEmail(dto.getEmail());
         user.setPassword(dto.getPassword());
-        user.setIsAdmin(dto.getIsAdmin());
+        user.setIsAdmin(dto.getAdmin());
         user.setStatus(dto.getStatus());
         return userRepository.save(user);
     }
 
+    // Operation: Change data of a specific user
     public User updateUser(Long id, UserDto dto) {
         User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found: " + id));
         user.setName(dto.getName());
         user.setEmail(dto.getEmail());
         user.setPassword(dto.getPassword());
-        user.setIsAdmin(dto.getIsAdmin());
+        user.setIsAdmin(dto.getAdmin());
         user.setStatus(dto.getStatus());
         return userRepository.save(user);
     }
 
+    // Operation: Delete a specific user
     public void deleteUser(Long id) {
         if (!userRepository.existsById(id)) {
             throw new RuntimeException("User not found: " + id);

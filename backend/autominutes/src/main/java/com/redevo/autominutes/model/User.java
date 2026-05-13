@@ -18,23 +18,21 @@ public class User {
 
     private String password;
 
-    @Column(name = "is_admin")
-    private Boolean isAdmin = false;
+    private Boolean admin = false;
 
     private String status;
 
     // Automatically set to current utc+0 time when a new user is created
-    @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
     public User() {}
 
-    public User(Long id, String name, String email, String password, Boolean isAdmin, String status, LocalDateTime createdAt) {
+    public User(Long id, String name, String email, String password, Boolean admin, String status, LocalDateTime createdAt) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.password = password;
-        this.isAdmin = isAdmin;
+        this.admin = admin;
         this.status = status;
         this.createdAt = createdAt;
     }
@@ -53,7 +51,7 @@ public class User {
         return password;
     }
     public Boolean getIsAdmin() {
-        return isAdmin;
+        return admin;
     }
     public String getStatus() {
         return status;
@@ -75,8 +73,8 @@ public class User {
     public void setPassword(String password) {
         this.password = password;
     }
-    public void setIsAdmin(Boolean isAdmin) {
-        this.isAdmin = isAdmin;
+    public void setIsAdmin(Boolean admin) {
+        this.admin = admin;
     }
     public void setStatus(String status) {
         this.status = status;

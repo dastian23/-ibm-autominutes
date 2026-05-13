@@ -24,7 +24,6 @@ public class Meeting {
     private String transcript;
 
     // Automatically set to current utc+0 time when a new meeting is created
-    @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
     public Meeting() {}

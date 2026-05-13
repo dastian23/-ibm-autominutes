@@ -9,7 +9,7 @@ public class MeetingDto {
 
     public MeetingDto(){}
 
-    public MeetingDto(long creatorId, String title, String description, String transcript) {
+    public MeetingDto(Long creatorId, String title, String description, String transcript) {
         this.creatorId = creatorId;
         this.title = title;
         this.description = description;
@@ -17,13 +17,13 @@ public class MeetingDto {
     }
 
     // Getters
-    public long getCreatorId() { return creatorId; }
+    public Long getCreatorId() { return creatorId; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public String getTranscript() { return transcript; }
 
     // Setters
-    public void setCreatorId(long creatorId) { this.creatorId = creatorId; }
+    public void setCreatorId(Long creatorId) { this.creatorId = creatorId; }
     public void setTitle(String title) { this.title = title; }
     public void setDescription(String description) { this.description = description; }
     public void setTranscript(String transcript) { this.transcript = transcript; }

@@ -25,7 +25,6 @@ public class ActionResult {
     private Meeting meeting;
 
     // Automatically set to current utc+0 time when a new action result is created
-    @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
     public ActionResult() {}

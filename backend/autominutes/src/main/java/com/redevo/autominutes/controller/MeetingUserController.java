@@ -1,7 +1,6 @@
 package com.redevo.autominutes.controller;
 
 import com.redevo.autominutes.dto.MeetingUserDto;
-import com.redevo.autominutes.dto.MeetingUserFilter;
 import com.redevo.autominutes.model.MeetingUser;
 import com.redevo.autominutes.service.MeetingUserService;
 import org.springframework.http.HttpStatus;
@@ -32,11 +31,7 @@ public class MeetingUserController {
         return meetingUserService.getMeetingUserById(id);
     }
 
-    // GET /api/meeting-users/filter?meetingId=1&userId=5&role=PRESENTER
-    @GetMapping("/filter")
-    public List<MeetingUser> getMeetingUsersByFilter(MeetingUserFilter filter) {
-        return meetingUserService.getMeetingUsersByFilter(filter);
-    }
+
 
     // POST /api/meeting-users
     @PostMapping

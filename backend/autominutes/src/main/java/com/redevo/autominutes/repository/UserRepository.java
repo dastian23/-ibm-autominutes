@@ -9,5 +9,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByStatus(String status);
 
-    List<User> findByIsAdmin(Boolean isAdmin);
+    List<User> findByIsAdmin(Boolean admin);
 }

@@ -1,7 +1,6 @@
 package com.redevo.autominutes.controller;
 
 import com.redevo.autominutes.dto.CustomActionTypeDto;
-import com.redevo.autominutes.dto.CustomActionTypeFilter;
 import com.redevo.autominutes.model.CustomActionType;
 import com.redevo.autominutes.service.CustomActionTypeService;
 import org.springframework.http.HttpStatus;
@@ -32,11 +31,7 @@ public class CustomActionTypeController {
         return customActionTypeService.getCustomActionTypeById(id);
     }
 
-    // GET /api/action-types/filter?name=summarize&prompt=meeting
-    @GetMapping("/filter")
-    public List<CustomActionType> getCustomActionTypesByFilter(CustomActionTypeFilter filter) {
-        return customActionTypeService.getCustomActionTypesByFilter(filter);
-    }
+
 
     // POST /api/action-types
     @PostMapping
