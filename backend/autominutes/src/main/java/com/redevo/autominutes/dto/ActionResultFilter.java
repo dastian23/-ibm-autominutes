@@ -1,12 +1,12 @@
 package com.redevo.autominutes.dto;
 
-public class ActionResultDto {
+public class ActionResultFilter {
 
     private Long actionTypeId;
     private String result;
     private Long meetingId;
 
-    public ActionResultDto() {}
+    public ActionResultFilter() {}
 
     // Getters
     public Long getActionTypeId() {return actionTypeId;}
