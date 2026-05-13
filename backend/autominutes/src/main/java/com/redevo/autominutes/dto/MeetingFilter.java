@@ -2,7 +2,7 @@ package com.redevo.autominutes.dto;
 
 public class MeetingFilter {
 
-    private long creatorId;
+    private Long creatorId;
     private String title;
 
     public MeetingFilter() {}

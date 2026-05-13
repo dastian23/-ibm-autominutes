@@ -2,7 +2,7 @@ package com.redevo.autominutes.dto;
 
 public class MeetingDto {
 
-    private long creatorId;
+    private Long creatorId;
     private String title;
     private String description;
     private String transcript;
