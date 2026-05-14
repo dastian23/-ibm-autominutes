@@ -39,8 +39,9 @@ public class ActionTypeController {
         return new ResponseEntity<>(actionTypeService.createActionType(dto), HttpStatus.CREATED);
     }
 
-    // PUT /api/action-types/{id}
+    // PUT or PATCH /api/action-types/{id}
     @PutMapping("/{id}")
+    @PatchMapping("/{id}")
     public ActionType updateActionType(@PathVariable Long id, @RequestBody ActionTypeDto dto) {
         return actionTypeService.updateActionType(id, dto);
     }

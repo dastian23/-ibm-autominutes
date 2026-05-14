@@ -26,6 +26,17 @@ public class MeetingService {
         return meetingRepository.findAll();
     }
 
+    // Operation: Get a specific meeting by id
+    public Meeting getMeetingById(Long id) {
+        return meetingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Meeting not found with id: " + id));
+    }
+
+    // Operation: Get meetings where user is creator or participant
+    public List<Meeting> getMeetingsForUser(Long userId) {
+        return meetingRepository.findByCreatorIdOrParticipant(userId);
+    }
+
     // Operation: Get meetings by filter
     public List<Meeting> getMeetingsByFilter(MeetingFilter filter)
     {

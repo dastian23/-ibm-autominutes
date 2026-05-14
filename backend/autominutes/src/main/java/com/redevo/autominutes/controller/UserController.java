@@ -38,8 +38,9 @@ public class UserController {
         return new ResponseEntity<>(userService.createUser(dto), HttpStatus.CREATED);
     }
 
-    // PUT /api/users/{id}
+    // PUT or PATCH /api/users/{id}
     @PutMapping("/{id}")
+    @PatchMapping("/{id}")
     public User updateUser(@PathVariable Long id, @RequestBody UserDto dto) {
         return userService.updateUser(id, dto);
     }

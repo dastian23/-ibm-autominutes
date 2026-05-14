@@ -39,8 +39,9 @@ public class MeetingUserController {
         return new ResponseEntity<>(meetingUserService.addMeetingUser(dto), HttpStatus.CREATED);
     }
 
-    // PUT /api/meeting-users/{id}
+    // PUT or PATCH /api/meeting-users/{id}
     @PutMapping("/{id}")
+    @PatchMapping("/{id}")
     public MeetingUser updateMeetingUser(@PathVariable Long id, @RequestBody MeetingUserDto dto) {
         return meetingUserService.updateMeetingUser(id, dto);
     }

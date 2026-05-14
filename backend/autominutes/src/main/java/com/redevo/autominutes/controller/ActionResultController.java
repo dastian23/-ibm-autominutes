@@ -50,8 +50,19 @@ public class ActionResultController {
         return new ResponseEntity<>(actionResultService.createActionResult(dto), HttpStatus.CREATED);
     }
 
-    // PUT /api/action-results/{id}
+    // POST /api/meetings/{meetingId}/action-results?action_type_id=X
+    @PostMapping("/api/meetings/{meetingId}/action-results")
+    public ResponseEntity<ActionResult> runAction(
+        @PathVariable Long meetingId,
+        @RequestParam("action_type_id") Long actionTypeId
+    ) {
+        ActionResult result = actionResultService.runAction(meetingId, actionTypeId);
+        return new ResponseEntity<>(result, HttpStatus.CREATED);
+    }
+
+    // PUT or PATCH /api/action-results/{id}
     @PutMapping("/{id}")
+    @PatchMapping("/{id}")
     public ActionResult updateActionResult(@PathVariable Long id, @RequestBody ActionResultDto dto) {
         return actionResultService.updateActionResult(id, dto);
     }

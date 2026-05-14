@@ -56,6 +56,22 @@ public class ActionResultService {
         return actionResultRepository.findAll();
     }
 
+    // Operation: Run AI action on a meeting (placeholder)
+    public ActionResult runAction(Long meetingId, Long actionTypeId) {
+        Meeting meeting = meetingRepository.findById(meetingId)
+                .orElseThrow(() -> new RuntimeException("Meeting not found"));
+        ActionType actionType = actionTypeRepository.findById(actionTypeId)
+                .orElseThrow(() -> new RuntimeException("ActionType not found"));
+
+        ActionResult result = new ActionResult();
+        result.setMeeting(meeting);
+        result.setActionType(actionType);
+        result.setResult("[AI processing not implemented yet]");
+        result.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+
+        return actionResultRepository.save(result);
+    }
+
     // Operation: Create a new action result
     public ActionResult createActionResult(ActionResultDto dto) {
         Meeting meeting = meetingRepository.findById(dto.getMeetingId())
