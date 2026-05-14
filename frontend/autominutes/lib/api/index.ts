@@ -8,8 +8,6 @@ import * as actionResults from './action-results'
 
 export const authApi = {
   login: auth.login,
-  logout: auth.logout,
-  me: auth.me,
 }
 
 export const usersApi = {

@@ -25,7 +25,6 @@ async function request<T>(
   try {
     response = await fetch(url, {
       method,
-      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',

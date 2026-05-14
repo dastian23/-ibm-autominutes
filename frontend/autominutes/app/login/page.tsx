@@ -13,16 +13,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { User } from '@/lib/types'
-
-// for development only
-const DEV_USER: User = {
-  id: 0,
-  email: 'developer@ibm.com',
-  isAdmin: true,
-  status: 'ACTIVE',
-  createdAt: new Date().toISOString(),
-}
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -119,18 +109,6 @@ export default function LoginPage() {
                 {submitting ? 'Signing in…' : 'Sign in'}
               </Button>
             </form>
-
-            <div className="pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  setSession({ user: DEV_USER })
-                  router.push('/meetings')
-                }}> Continue without login
-              </Button>
-            </div>
           </CardContent>
         </Card>
       </div>

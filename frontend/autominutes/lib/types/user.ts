@@ -2,6 +2,7 @@ export type UserStatus = 'ACTIVE' | 'INACTIVE'
 
 export interface User {
   id: number
+  name: string | null
   email: string
   isAdmin: boolean
   status: UserStatus
@@ -9,9 +10,10 @@ export interface User {
 }
 
 export interface UserCreateInput {
+  name?: string
   email: string
   password: string
-  isAdmin?: boolean
+  admin?: boolean
   status?: UserStatus
 }
 

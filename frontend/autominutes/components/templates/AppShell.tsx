@@ -4,7 +4,6 @@ import { useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { LogOut } from 'lucide-react'
-import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import { Button } from '@/components/ui/button'
 
@@ -23,11 +22,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return null
   }
 
-  const handleLogout = async () => {
-    try {
-      await authApi.logout()
-    } catch {
-    }
+  const handleLogout = () => {
     clear()
     router.replace('/login')
   }

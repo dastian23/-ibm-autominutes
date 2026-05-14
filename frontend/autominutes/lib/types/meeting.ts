@@ -7,7 +7,7 @@ export interface Meeting {
   description: string | null
   transcript: string | null
   creator: User
-  participants: MeetingUser[]
+  participants?: MeetingUser[]
   createdAt: string
 }
 
