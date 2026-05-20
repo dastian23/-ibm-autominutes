@@ -20,5 +20,3 @@ export const useAuthStore = create<AuthState>()(
     { name: 'autominutes-auth' },
   ),
 )
-
-export const selectIsAuthenticated = (s: AuthState) => s.user !== null

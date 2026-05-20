@@ -1,64 +1,47 @@
-import * as auth from './auth'
-import * as users from './users'
-import * as meetings from './meetings'
-import * as meetingUsers from './meeting-users'
-import * as actionTypes from './action-types'
-import * as customActionTypes from './custom-action-types'
-import * as actionResults from './action-results'
+import { httpClient } from './client'
+import type {
+  ActionResult,
+  AuthCredentials,
+  AuthSession,
+  Meeting,
+  MeetingCreateInput,
+  MeetingUpdateInput,
+  MeetingUser,
+  MeetingUserInput,
+  User,
+} from '@/lib/types'
 
 export const authApi = {
-  login: auth.login,
+  login: (credentials: AuthCredentials) =>
+    httpClient.post<AuthSession>('/auth/login', credentials),
 }
 
 export const usersApi = {
-  list: users.listUsers,
-  get: users.getUser,
-  create: users.createUser,
-  update: users.updateUser,
-  delete: users.deleteUser,
+  list: () => httpClient.get<User[]>('/users'),
 }
 
 export const meetingsApi = {
-  list: meetings.listMeetings,
-  get: meetings.getMeeting,
-  create: meetings.createMeeting,
-  update: meetings.updateMeeting,
-  delete: meetings.deleteMeeting,
+  list: (userId?: number) =>
+    httpClient.get<Meeting[]>(userId ? `/meetings?userId=${userId}` : '/meetings'),
+  get: (id: number) => httpClient.get<Meeting>(`/meetings/${id}`),
+  create: (creatorId: number, input: MeetingCreateInput) =>
+    httpClient.post<Meeting>(`/meetings?creatorId=${creatorId}`, input),
+  update: (id: number, input: MeetingUpdateInput) =>
+    httpClient.put<Meeting>(`/meetings/${id}`, input),
+  delete: (id: number) => httpClient.del(`/meetings/${id}`),
 }
 
 export const meetingUsersApi = {
-  list: meetingUsers.listMeetingUsers,
-  get: meetingUsers.getMeetingUser,
-  listForMeeting: meetingUsers.listParticipants,
-  add: meetingUsers.addMeetingUser,
-  update: meetingUsers.updateMeetingUser,
-  delete: meetingUsers.deleteMeetingUser,
-}
-
-export const actionTypesApi = {
-  list: actionTypes.listActionTypes,
-  get: actionTypes.getActionType,
-  create: actionTypes.createActionType,
-  update: actionTypes.updateActionType,
-  delete: actionTypes.deleteActionType,
-}
-
-export const customActionTypesApi = {
-  list: customActionTypes.listCustomActionTypes,
-  get: customActionTypes.getCustomActionType,
-  create: customActionTypes.createCustomActionType,
-  update: customActionTypes.updateCustomActionType,
-  delete: customActionTypes.deleteCustomActionType,
+  listForMeeting: (meetingId: number) =>
+    httpClient.get<MeetingUser[]>(`/meetings/${meetingId}/users`),
+  add: (input: MeetingUserInput) => httpClient.post<MeetingUser>('/meeting-users', input),
 }
 
 export const actionResultsApi = {
-  list: actionResults.listActionResults,
-  get: actionResults.getActionResult,
-  listForMeeting: actionResults.listResultsForMeeting,
-  run: actionResults.runAction,
-  update: actionResults.updateActionResult,
-  delete: actionResults.deleteActionResult,
+  listForMeeting: (meetingId: number) =>
+    httpClient.get<ActionResult[]>(`/action-results/meeting/${meetingId}`),
+  process: (meetingId: number) =>
+    httpClient.post<ActionResult[]>(`/meetings/${meetingId}/process`),
 }
 
 export { ApiError } from './errors'
-export { httpClient } from './client'

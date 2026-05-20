@@ -1,75 +1,45 @@
 import { ApiError } from './errors'
 
-function getBaseUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_API_BASE_URL
-  if (!raw) {
-    throw new Error('NEXT_PUBLIC_API_BASE_URL is not set.')
-  }
-  return raw.replace(/\/+$/, '')
-}
-
-interface RequestOptions {
-  body?: unknown
-  headers?: HeadersInit
-  signal?: AbortSignal
-}
+const BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 async function request<T>(
-  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
-  options: RequestOptions = {},
+  body?: unknown,
 ): Promise<T> {
-  const url = `${getBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`
+  if (!BASE_URL) {
+    throw new ApiError('NEXT_PUBLIC_API_BASE_URL is not set.', 0)
+  }
 
   let response: Response
   try {
-    response = await fetch(url, {
+    response = await fetch(`${BASE_URL}${path}`, {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        ...options.headers,
-      },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: options.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: 'no-store',
     })
-  } catch (networkError) {
-    const message = networkError instanceof Error ? networkError.message : 'Network request failed'
-    throw new ApiError(message, 0)
+  } catch {
+    throw new ApiError('Could not reach the server', 0)
   }
 
-  if (response.status === 204) {
-    return undefined as T
-  }
+  if (response.status === 204) return undefined as T
 
-  let parsed: unknown = null
-  const contentType = response.headers.get('content-type') ?? ''
-  if (contentType.includes('application/json')) {
-    try {
-      parsed = await response.json()
-    } catch {}
-  }
+  const data = await response.json().catch(() => null)
 
   if (!response.ok) {
-    const fallbackMessage = `HTTP ${response.status} on ${method} ${path}`
-    const backendMessage =
-      parsed && typeof parsed === 'object' && 'message' in parsed
-        ? String((parsed as { message: unknown }).message)
-        : null
-    throw new ApiError(backendMessage ?? fallbackMessage, response.status, parsed)
+    const message =
+      (data && typeof data === 'object' && 'message' in data && String(data.message)) ||
+      `Request failed (${response.status})`
+    throw new ApiError(message, response.status)
   }
 
-  return parsed as T
+  return data as T
 }
 
 export const httpClient = {
-  get: <T>(path: string, options?: RequestOptions) => request<T>('GET', path, options),
-  post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-    request<T>('POST', path, { ...options, body }),
-  patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-    request<T>('PATCH', path, { ...options, body }),
-  put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-    request<T>('PUT', path, { ...options, body }),
-  del: <T = void>(path: string, options?: RequestOptions) => request<T>('DELETE', path, options),
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
+  del: <T = void>(path: string) => request<T>('DELETE', path),
 }

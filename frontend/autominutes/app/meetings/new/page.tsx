@@ -71,9 +71,6 @@ export default function NewMeetingPage() {
 
         <div className="mb-8">
           <h1 className="text-2xl font-semibold tracking-tight">New meeting</h1>
-          <p className="text-muted-foreground mt-1.5 text-sm">
-            Add a title and paste your transcript. You can edit everything later.
-          </p>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
@@ -81,7 +78,7 @@ export default function NewMeetingPage() {
             <Label htmlFor="title">Title</Label>
             <Input
               id="title"
-              placeholder="Q3 product review"
+              placeholder=""
               autoFocus
               {...register('title')}
             />
@@ -92,7 +89,7 @@ export default function NewMeetingPage() {
             <Label htmlFor="description">Description</Label>
             <Textarea
               id="description"
-              placeholder="A short summary of what the meeting is about."
+              placeholder=""
               rows={3}
               {...register('description')}
             />
@@ -105,7 +102,7 @@ export default function NewMeetingPage() {
             <Label htmlFor="transcript">Transcript</Label>
             <Textarea
               id="transcript"
-              placeholder="Paste the full meeting transcript here."
+              placeholder=""
               rows={10}
               className="font-mono text-sm"
               {...register('transcript')}
