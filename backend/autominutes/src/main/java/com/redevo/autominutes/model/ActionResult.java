@@ -17,6 +17,7 @@ public class ActionResult {
     @JoinColumn(name = "action_type_id", nullable = false)
     private ActionType actionType;
 
+    @Column(columnDefinition = "TEXT")
     private String result;
 
     // Foreign key referencing the meeting this result belongs to

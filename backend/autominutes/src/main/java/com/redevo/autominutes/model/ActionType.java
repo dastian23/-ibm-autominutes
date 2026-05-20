@@ -14,6 +14,7 @@ public class ActionType extends BaseActionType{
 
     private String name;
 
+    @Column(columnDefinition = "TEXT")
     private String prompt;
 
     // Automatically set to current utc+0 time when a new action type is created

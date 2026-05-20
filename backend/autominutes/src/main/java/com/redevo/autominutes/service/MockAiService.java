@@ -1,0 +1,58 @@
+package com.redevo.autominutes.service;
+
+import com.redevo.autominutes.model.ActionResult;
+import com.redevo.autominutes.model.ActionType;
+import com.redevo.autominutes.model.Meeting;
+import com.redevo.autominutes.repository.ActionResultRepository;
+import com.redevo.autominutes.repository.ActionTypeRepository;
+import com.redevo.autominutes.repository.MeetingRepository;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+
+@Service
+@ConditionalOnProperty(name = "USE_MOCK_AI", havingValue = "true")
+public class MockAiService implements AiService {
+
+    private static final String MOCK_RESULT = "[Mock] This is a placeholder result generated without calling the real AI.";
+
+    private final ActionResultRepository actionResultRepository;
+    private final ActionTypeRepository actionTypeRepository;
+    private final MeetingRepository meetingRepository;
+
+    public MockAiService(
+        ActionResultRepository actionResultRepository,
+        ActionTypeRepository actionTypeRepository,
+        MeetingRepository meetingRepository
+    ) {
+        this.actionResultRepository = actionResultRepository;
+        this.actionTypeRepository = actionTypeRepository;
+        this.meetingRepository = meetingRepository;
+    }
+
+    @Override
+    public void summariseMeeting(Long meetingId) {
+        Meeting meeting = meetingRepository.findMeetingById(meetingId);
+        List<ActionType> allTypes = actionTypeRepository.findAll();
+        List<ActionResult> existing = actionResultRepository.findByMeetingId(meetingId);
+
+        for (ActionType type : allTypes) {
+            ActionResult target = existing.stream()
+                .filter(ar -> ar.getActionType().getId().equals(type.getId()))
+                .findFirst()
+                .orElseGet(() -> {
+                    ActionResult fresh = new ActionResult();
+                    fresh.setMeeting(meeting);
+                    fresh.setActionType(type);
+                    fresh.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+                    return fresh;
+                });
+
+            target.setResult(MOCK_RESULT);
+            actionResultRepository.save(target);
+        }
+    }
+}

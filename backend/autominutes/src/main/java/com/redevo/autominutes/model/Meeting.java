@@ -14,6 +14,7 @@ public class Meeting {
 
     private String title;
 
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     // Foreign key referencing the user who created this meeting
