@@ -40,8 +40,8 @@ export const meetingUsersApi = {
 export const actionResultsApi = {
   listForMeeting: (meetingId: number) =>
     httpClient.get<ActionResult[]>(`/action-results/meeting/${meetingId}`),
-  process: (meetingId: number) =>
-    httpClient.post<ActionResult[]>(`/meetings/${meetingId}/process`),
+  summarise: (meetingId: number) =>
+    httpClient.post<void>(`/meetings/${meetingId}/summarise`),
 }
 
 export { ApiError } from './errors'

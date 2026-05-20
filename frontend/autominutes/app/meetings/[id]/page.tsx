@@ -4,7 +4,7 @@ import { use, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
-import { ChevronLeft, Loader2, Pencil, RefreshCw, Trash2, UserPlus, Users } from 'lucide-react'
+import { ChevronLeft, Loader2, Pencil, Sparkles, Trash2, UserPlus, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/templates/AppShell'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -120,7 +120,7 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
             )}
           </header>
 
-          <section className="space-y-4">
+          <section className="grid gap-4 md:grid-cols-2">
             <Card className="shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -219,12 +219,20 @@ function AiResults({
   if (results.length === 0) {
     return (
       <Card className="shadow-sm">
-        <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-          <p className="text-muted-foreground text-sm">No AI results available.</p>
+        <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+          <div className="bg-primary/10 flex size-12 items-center justify-center rounded-2xl">
+            <Sparkles className="text-primary size-6" />
+          </div>
+          <div>
+            <p className="text-base font-medium">AI summary not generated yet</p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Generate a summary and action items from the transcript.
+            </p>
+          </div>
           {canReprocess && (
-            <Button variant="outline" size="sm" onClick={onReprocess}>
-              <RefreshCw className="size-4" />
-              Run AI processing
+            <Button onClick={onReprocess} className="mt-2 gap-2">
+              <Sparkles className="size-4" />
+              Process with AI
             </Button>
           )}
         </CardContent>

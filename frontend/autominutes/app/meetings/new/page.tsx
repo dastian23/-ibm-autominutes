@@ -76,23 +76,13 @@ export default function NewMeetingPage() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
           <div className="space-y-1.5">
             <Label htmlFor="title">Title</Label>
-            <Input
-              id="title"
-              placeholder=""
-              autoFocus
-              {...register('title')}
-            />
+            <Input id="title" placeholder="" autoFocus {...register('title')} />
             {errors.title && <p className="text-destructive text-sm">{errors.title.message}</p>}
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              placeholder=""
-              rows={3}
-              {...register('description')}
-            />
+            <Textarea id="description" placeholder="" rows={3} {...register('description')} />
             {errors.description && (
               <p className="text-destructive text-sm">{errors.description.message}</p>
             )}
