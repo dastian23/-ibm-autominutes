@@ -11,5 +11,5 @@ public interface ActionResultRepository extends JpaRepository<ActionResult, Long
     List<ActionResult> findByActionTypeId(Long actionTypeId);
     List<ActionResult> findByActionTypeIdAndMeetingId(Long actionTypeId, Long meetingId);
 
-
+    void deleteByMeetingId(Long meetingId);
 }

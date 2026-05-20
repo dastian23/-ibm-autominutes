@@ -11,4 +11,5 @@ public interface MeetingUserRepository extends JpaRepository<MeetingUser, Long> 
 
     List<MeetingUser> findByUserId(Long userId);
 
+    void deleteByMeetingId(Long meetingId);
 }
