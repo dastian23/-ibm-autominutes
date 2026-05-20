@@ -21,6 +21,7 @@ public class Meeting {
     @JoinColumn(name = "creator_id", nullable = false)
     private User creator;
 
+    @Column(columnDefinition = "TEXT")
     private String transcript;
 
     // Automatically set to current utc+0 time when a new meeting is created

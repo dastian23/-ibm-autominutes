@@ -19,4 +19,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long>  {
            "LEFT JOIN MeetingUser mu ON mu.meeting = m " +
            "WHERE m.creator.id = :userId OR mu.user.id = :userId")
     List<Meeting> findByCreatorIdOrParticipant(@Param("userId") Long userId);
+
+    Meeting findMeetingById(Long meetingId);
 }

@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "action_type")
-public class ActionType {
+public class ActionType extends BaseActionType{
 
     // Primary key, auto-incremented
     @Id

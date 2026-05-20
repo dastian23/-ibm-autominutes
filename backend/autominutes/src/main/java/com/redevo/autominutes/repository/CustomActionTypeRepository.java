@@ -8,5 +8,5 @@ import java.util.List;
 
 public interface CustomActionTypeRepository extends JpaRepository<CustomActionType, Long> {
     List<CustomActionType> findByName(String name);
-
+    CustomActionType findCustomActionTypeById(Long Id);
 }

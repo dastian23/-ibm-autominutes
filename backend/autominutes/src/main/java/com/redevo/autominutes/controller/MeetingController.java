@@ -4,9 +4,12 @@ import com.redevo.autominutes.dto.MeetingDto;
 import com.redevo.autominutes.dto.MeetingFilter;
 import com.redevo.autominutes.model.Meeting;
 import com.redevo.autominutes.model.MeetingUser;
+import com.redevo.autominutes.repository.MeetingRepository;
+import com.redevo.autominutes.service.AiService;
 import com.redevo.autominutes.service.MeetingService;
 import com.redevo.autominutes.service.MeetingUserService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,10 +21,14 @@ public class MeetingController {
 
     private final MeetingService meetingService;
     private final MeetingUserService meetingUserService;
+    private final AiService aiService;
+    private final MeetingRepository meetingRepository;
 
-    public MeetingController(MeetingService meetingService, MeetingUserService meetingUserService) {
+    public MeetingController(MeetingService meetingService, MeetingUserService meetingUserService, MeetingRepository meetingRepository, AiService aiService) {
         this.meetingService = meetingService;
         this.meetingUserService = meetingUserService;
+        this.meetingRepository = meetingRepository;
+        this.aiService = aiService;
     }
 
     // GET /api/meetings?userId=X (optional filter by user)
@@ -73,5 +80,11 @@ public class MeetingController {
     public ResponseEntity<Void> deleteMeeting(@PathVariable Long id) {
         meetingService.deleteMeeting(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/summarise")
+    public ResponseEntity<Void> summariseMeeting(@PathVariable Long id) {
+        aiService.summariseMeeting(id);
+        return ResponseEntity.accepted().build();
     }
 }
