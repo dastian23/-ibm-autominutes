@@ -26,12 +26,10 @@ public class ActionResultService {
         this.meetingRepository = meetingRepository;
     }
 
-    // Operation: Get all action results
     public List<ActionResult> getAllActionResults() {
         return actionResultRepository.findAll();
     }
 
-    // Operation: Get a specific action result
     public ActionResult getActionResultById(Long id) {
         return actionResultRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Action Result not found with id: " + id));
@@ -56,7 +54,6 @@ public class ActionResultService {
         return actionResultRepository.findAll();
     }
 
-    // Operation: Run AI action on a meeting (placeholder)
     public ActionResult runAction(Long meetingId, Long actionTypeId) {
         Meeting meeting = meetingRepository.findById(meetingId)
                 .orElseThrow(() -> new RuntimeException("Meeting not found"));
@@ -72,7 +69,6 @@ public class ActionResultService {
         return actionResultRepository.save(result);
     }
 
-    // Operation: Create a new action result
     public ActionResult createActionResult(ActionResultDto dto) {
         Meeting meeting = meetingRepository.findById(dto.getMeetingId())
                 .orElseThrow(() -> new RuntimeException("Meeting not found"));
@@ -89,7 +85,6 @@ public class ActionResultService {
         return actionResultRepository.save(actionResult);
     }
 
-    // Operation: Change data of a specific action result
     public ActionResult updateActionResult(Long id, ActionResultDto dto) {
         ActionResult actionResult = actionResultRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Action Result not found"));
@@ -99,7 +94,6 @@ public class ActionResultService {
         return actionResultRepository.save(actionResult);
     }
 
-    // Operation: Delete a specific action result
     public void deleteActionResult(Long id) {
         if (!actionResultRepository.existsById(id)) {
             throw new RuntimeException("Action Result not found");
