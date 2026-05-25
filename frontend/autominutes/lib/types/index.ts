@@ -58,10 +58,23 @@ export interface ActionType {
   createdAt: string
 }
 
+export interface CustomActionType {
+  id: number
+  name: string
+  prompt: string
+  createdAt: string
+}
+
 export interface ActionResult {
   id: number
   meetingId: number
-  actionType: ActionType
+  actionType: ActionType | null
+  customActionType: CustomActionType | null
   result: string
   createdAt: string
+}
+
+export interface CustomActionRequest {
+  name: string
+  prompt: string
 }

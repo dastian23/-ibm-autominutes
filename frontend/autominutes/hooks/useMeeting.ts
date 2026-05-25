@@ -21,5 +21,21 @@ export function useMeeting(id: number | null) {
       .finally(() => setIsLoading(false))
   }, [id])
 
-  return { meeting, isLoading }
+  const updateFields = async (updates: { title?: string; description?: string }) => {
+    if (!meeting) return
+    const payload = {
+      title: updates.title ?? meeting.title,
+      description: updates.description ?? meeting.description ?? '',
+      transcript: meeting.transcript ?? '',
+    }
+    try {
+      const updated = await meetingsApi.update(meeting.id, payload)
+      setMeeting(updated)
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not save changes')
+      throw err
+    }
+  }
+
+  return { meeting, isLoading, updateFields }
 }

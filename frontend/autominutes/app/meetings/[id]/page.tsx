@@ -4,12 +4,14 @@ import { use, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
-import { ChevronLeft, Loader2, Pencil, Sparkles, Trash2, UserPlus, Users } from 'lucide-react'
+import { ChevronLeft, Loader2, Pencil, Plus, Sparkles, Trash2, UserPlus, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/templates/AppShell'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +23,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { InviteParticipantsDialog } from '@/components/organisms/InviteParticipantsDialog'
+import { CustomActionDialog } from '@/components/organisms/CustomActionDialog'
 import { useMeeting } from '@/hooks/useMeeting'
 import { useParticipants } from '@/hooks/useParticipants'
 import { useActionResults } from '@/hooks/useActionResults'
@@ -33,13 +36,14 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
   const meetingId = Number(id)
   const router = useRouter()
   const currentUserId = useAuthStore((s) => s.user?.id)
-  const { meeting, isLoading } = useMeeting(meetingId)
+  const { meeting, isLoading, updateFields } = useMeeting(meetingId)
   const { participants, isLoading: participantsLoading, refresh: refreshParticipants } =
     useParticipants(meetingId)
-  const { results, isLoading: resultsLoading, isProcessing, reprocess } =
+  const { results, isLoading: resultsLoading, isProcessing, reprocess, updateResult, addCustom } =
     useActionResults(meetingId)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [customOpen, setCustomOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   if (isLoading) {
@@ -86,37 +90,32 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
 
         <article className="space-y-8">
           <header className="flex items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              <h1 className="text-3xl font-semibold tracking-tight">{meeting.title}</h1>
-              <p className="text-muted-foreground mt-2 text-sm">
+            <div className="min-w-0 flex-1 space-y-3">
+              <EditableTitle
+                value={meeting.title}
+                canEdit={isCreator}
+                onSave={(next) => updateFields({ title: next })}
+              />
+              <p className="text-muted-foreground text-sm">
                 Created {format(new Date(meeting.createdAt), 'MMM d, yyyy')}
                 {meeting.creator?.name && <> · by {meeting.creator.name}</>}
               </p>
-              {meeting.description && (
-                <p className="text-foreground mt-4 whitespace-pre-wrap text-base leading-relaxed">
-                  {meeting.description}
-                </p>
-              )}
+              <EditableDescription
+                value={meeting.description ?? ''}
+                canEdit={isCreator}
+                onSave={(next) => updateFields({ description: next })}
+              />
             </div>
             {isCreator && (
-              <div className="flex shrink-0 items-center gap-2">
-                <Link
-                  href={`/meetings/${meeting.id}/edit`}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  <Pencil className="size-4" />
-                  Edit
-                </Link>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setConfirmOpen(true)}
-                  className="text-destructive hover:text-destructive"
-                >
-                  <Trash2 className="size-4" />
-                  Delete
-                </Button>
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmOpen(true)}
+                className="text-destructive hover:text-destructive shrink-0"
+              >
+                <Trash2 className="size-4" />
+                Delete
+              </Button>
             )}
           </header>
 
@@ -154,7 +153,10 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
               isLoading={resultsLoading}
               isProcessing={isProcessing}
               canReprocess={isCreator}
+              canAddCustom={isCreator}
               onReprocess={reprocess}
+              onUpdate={updateResult}
+              onAddCustom={() => setCustomOpen(true)}
             />
           </section>
         </article>
@@ -166,6 +168,12 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
         open={inviteOpen}
         onOpenChange={setInviteOpen}
         onInvited={refreshParticipants}
+      />
+
+      <CustomActionDialog
+        open={customOpen}
+        onOpenChange={setCustomOpen}
+        onSubmit={addCustom}
       />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -194,13 +202,19 @@ function AiResults({
   isLoading,
   isProcessing,
   canReprocess,
+  canAddCustom,
   onReprocess,
+  onUpdate,
+  onAddCustom,
 }: {
   results: ActionResult[]
   isLoading: boolean
   isProcessing: boolean
   canReprocess: boolean
+  canAddCustom: boolean
   onReprocess: () => void
+  onUpdate: (id: number, text: string) => Promise<void>
+  onAddCustom: () => void
 }) {
   const showLoader = isLoading || (isProcessing && results.length === 0)
 
@@ -243,18 +257,370 @@ function AiResults({
   return (
     <>
       {results.map((result) => (
-        <Card key={result.id} className="shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base">{result.actionType?.name ?? 'Untitled'}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-foreground/90 whitespace-pre-wrap text-sm leading-relaxed">
-              {result.result}
-            </p>
-          </CardContent>
-        </Card>
+        <ResultCard
+          key={result.id}
+          result={result}
+          canEdit={canReprocess}
+          onUpdate={onUpdate}
+        />
       ))}
+      {canAddCustom && <AddCustomCard onClick={onAddCustom} />}
     </>
+  )
+}
+
+function AddCustomCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="border-border hover:border-primary/40 hover:bg-primary/5 text-muted-foreground hover:text-primary group flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-8 transition-colors"
+    >
+      <div className="border-border group-hover:border-primary/40 group-hover:bg-primary/10 flex size-9 items-center justify-center rounded-full border">
+        <Plus className="size-4" />
+      </div>
+      <span className="text-sm font-medium">Add custom action</span>
+    </button>
+  )
+}
+
+function ResultCard({
+  result,
+  canEdit,
+  onUpdate,
+}: {
+  result: ActionResult
+  canEdit: boolean
+  onUpdate: (id: number, text: string) => Promise<void>
+}) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [text, setText] = useState(result.result)
+  const [saving, setSaving] = useState(false)
+
+  const startEdit = () => {
+    setText(result.result)
+    setIsEditing(true)
+  }
+
+  const cancel = () => {
+    setText(result.result)
+    setIsEditing(false)
+  }
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      await onUpdate(result.id, text)
+      setIsEditing(false)
+    } catch {
+      // toast handled by hook; stay in edit mode
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const title = result.actionType?.name ?? result.customActionType?.name ?? 'Untitled'
+
+  return (
+    <Card className="shadow-sm">
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle className="text-base">{title}</CardTitle>
+        {canEdit && !isEditing && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={startEdit}
+            className="text-muted-foreground hover:text-foreground h-8"
+            aria-label="Edit"
+          >
+            <Pencil className="size-4" />
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent>
+        {isEditing ? (
+          <div className="space-y-3">
+            <Textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={8}
+              autoFocus
+              className="font-mono text-sm leading-relaxed"
+            />
+            <div className="flex items-center gap-2">
+              <Button size="sm" onClick={save} disabled={saving || text.trim().length === 0}>
+                {saving ? 'Saving…' : 'Save'}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={cancel} disabled={saving}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <RichResult text={result.result} />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+type AiField = { label: string; value: string | AiField[] }
+
+function parseAiResult(text: string): AiField[] | null {
+  const trimmed = text.trim()
+  if (!trimmed.startsWith('<')) return null
+  try {
+    const doc = new DOMParser().parseFromString(`<root>${trimmed}</root>`, 'text/xml')
+    if (doc.querySelector('parsererror')) return null
+    const root = doc.documentElement
+    if (!root) return null
+
+    const fields: AiField[] = []
+    for (const child of Array.from(root.children)) {
+      if (child.tagName.toLowerCase() === 'result') {
+        fields.push(...parseChildren(child))
+      } else {
+        const f = parseElement(child)
+        if (f) fields.push(f)
+      }
+    }
+    return fields
+  } catch {
+    return null
+  }
+}
+
+function parseElement(el: Element): AiField | null {
+  if (el.children.length > 0) {
+    return { label: el.tagName, value: parseChildren(el) }
+  }
+  const text = (el.textContent ?? '').trim()
+  if (!text) return null
+  return { label: el.tagName, value: text }
+}
+
+function parseChildren(el: Element): AiField[] {
+  const fields: AiField[] = []
+  for (const child of Array.from(el.children)) {
+    const f = parseElement(child)
+    if (f) fields.push(f)
+  }
+  return fields
+}
+
+function humanizeLabel(tag: string) {
+  return tag
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]/g, ' ')
+    .trim()
+    .toUpperCase()
+}
+
+function RichResult({ text }: { text: string }) {
+  const parsed = parseAiResult(text)
+  if (parsed === null) {
+    return (
+      <p className="text-foreground/90 whitespace-pre-wrap text-sm leading-relaxed">{text}</p>
+    )
+  }
+  if (parsed.length === 0) {
+    const stripped = text.replace(/<[^>]*>/g, '').trim()
+    return (
+      <p className="text-foreground/90 whitespace-pre-wrap text-sm leading-relaxed">{stripped}</p>
+    )
+  }
+  return <FieldList fields={parsed} />
+}
+
+function FieldList({ fields }: { fields: AiField[] }) {
+  return (
+    <div className="space-y-4">
+      {fields.map((f, idx) => (
+        <FieldItem key={idx} field={f} />
+      ))}
+    </div>
+  )
+}
+
+function FieldItem({ field }: { field: AiField }) {
+  const label = humanizeLabel(field.label)
+  if (typeof field.value === 'string') {
+    return (
+      <div className="space-y-1">
+        <p className="text-muted-foreground text-[11px] font-medium uppercase tracking-wider">
+          {label}
+        </p>
+        <p className="text-foreground/90 whitespace-pre-wrap text-sm leading-relaxed">
+          {field.value}
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-muted-foreground text-[11px] font-medium uppercase tracking-wider">
+        {label}
+      </p>
+      <div className="border-border space-y-3 border-l-2 pl-3">
+        <FieldList fields={field.value} />
+      </div>
+    </div>
+  )
+}
+
+function EditableTitle({
+  value,
+  canEdit,
+  onSave,
+}: {
+  value: string
+  canEdit: boolean
+  onSave: (next: string) => Promise<void>
+}) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [draft, setDraft] = useState(value)
+  const [saving, setSaving] = useState(false)
+
+  const start = () => {
+    setDraft(value)
+    setIsEditing(true)
+  }
+
+  const cancel = () => setIsEditing(false)
+
+  const save = async () => {
+    const trimmed = draft.trim()
+    if (trimmed.length === 0 || trimmed === value) {
+      setIsEditing(false)
+      return
+    }
+    setSaving(true)
+    try {
+      await onSave(trimmed)
+      setIsEditing(false)
+    } catch {
+      // toast shown by hook
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (isEditing) {
+    return (
+      <div className="space-y-2">
+        <Input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          autoFocus
+          className="!text-3xl !h-auto py-2 font-semibold tracking-tight md:!text-3xl"
+        />
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={saving || draft.trim().length === 0}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={cancel} disabled={saving}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="group flex items-start gap-2">
+      <h1 className="text-3xl font-semibold tracking-tight">{value}</h1>
+      {canEdit && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={start}
+          className="text-muted-foreground hover:text-foreground mt-1 h-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          aria-label="Edit title"
+        >
+          <Pencil className="size-4" />
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function EditableDescription({
+  value,
+  canEdit,
+  onSave,
+}: {
+  value: string
+  canEdit: boolean
+  onSave: (next: string) => Promise<void>
+}) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [draft, setDraft] = useState(value)
+  const [saving, setSaving] = useState(false)
+
+  const start = () => {
+    setDraft(value)
+    setIsEditing(true)
+  }
+
+  const cancel = () => setIsEditing(false)
+
+  const save = async () => {
+    if (draft === value) {
+      setIsEditing(false)
+      return
+    }
+    setSaving(true)
+    try {
+      await onSave(draft)
+      setIsEditing(false)
+    } catch {
+      // toast shown by hook
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (isEditing) {
+    return (
+      <div className="space-y-2">
+        <Textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          rows={3}
+          autoFocus
+          className="text-base leading-relaxed"
+        />
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={cancel} disabled={saving}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!value && !canEdit) return null
+
+  return (
+    <div className="group flex items-start gap-2">
+      <p className="text-foreground flex-1 whitespace-pre-wrap text-base leading-relaxed">
+        {value || <span className="text-muted-foreground italic">No description</span>}
+      </p>
+      {canEdit && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={start}
+          className="text-muted-foreground hover:text-foreground h-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          aria-label="Edit description"
+        >
+          <Pencil className="size-4" />
+        </Button>
+      )}
+    </div>
   )
 }
 

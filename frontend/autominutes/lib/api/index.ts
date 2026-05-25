@@ -3,6 +3,7 @@ import type {
   ActionResult,
   AuthCredentials,
   AuthSession,
+  CustomActionRequest,
   Meeting,
   MeetingCreateInput,
   MeetingUpdateInput,
@@ -42,6 +43,10 @@ export const actionResultsApi = {
     httpClient.get<ActionResult[]>(`/action-results/meeting/${meetingId}`),
   summarise: (meetingId: number) =>
     httpClient.post<void>(`/meetings/${meetingId}/summarise`),
+  update: (id: number, result: string) =>
+    httpClient.put<ActionResult>(`/action-results/${id}`, { result }),
+  runCustom: (meetingId: number, input: CustomActionRequest) =>
+    httpClient.post<ActionResult>(`/meetings/${meetingId}/custom-actions`, input),
 }
 
 export { ApiError } from './errors'

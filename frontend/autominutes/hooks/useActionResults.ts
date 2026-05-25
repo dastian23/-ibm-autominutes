@@ -43,6 +43,27 @@ export function useActionResults(meetingId: number | null) {
     }
   }
 
+  const updateResult = async (id: number, text: string) => {
+    try {
+      await actionResultsApi.update(id, text)
+      setResults((prev) => prev.map((r) => (r.id === id ? { ...r, result: text } : r)))
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not save changes')
+      throw err
+    }
+  }
+
+  const addCustom = async (name: string, prompt: string) => {
+    if (meetingId === null) throw new Error('No meeting selected')
+    try {
+      const created = await actionResultsApi.runCustom(meetingId, { name, prompt })
+      setResults((prev) => [...prev, created])
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not run custom action')
+      throw err
+    }
+  }
+
   useEffect(() => {
     if (meetingId === null) return
     if (handledIdRef.current === meetingId) return
@@ -61,5 +82,5 @@ export function useActionResults(meetingId: number | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meetingId])
 
-  return { results, isLoading, isProcessing, reprocess }
+  return { results, isLoading, isProcessing, reprocess, updateResult, addCustom }
 }
