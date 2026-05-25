@@ -46,7 +46,8 @@ public class DataInitializer implements CommandLineRunner {
         List<ActionType> types = List.of(
                 new ActionType(null, "Summary", "Summarise the meeting in 3-5 bullet points.", LocalDateTime.now(ZoneOffset.UTC)),
                 new ActionType(null, "Action Items", "List all action items mentioned in the meeting, with the responsible person and deadline if mentioned.", LocalDateTime.now(ZoneOffset.UTC)),
-                new ActionType(null, "Decisions", "List all decisions that were made during the meeting.", LocalDateTime.now(ZoneOffset.UTC))
+                new ActionType(null, "Decisions", "List all decisions that were made during the meeting.", LocalDateTime.now(ZoneOffset.UTC)),
+                new ActionType(null, "Super-summarize", "Provide an ultra-brief summary of the meeting in at most 50 characters. Output only the summary text with no labels, prefixes, or additional formatting.", LocalDateTime.now(ZoneOffset.UTC))
         );
         actionTypeRepository.saveAll(types);
     }

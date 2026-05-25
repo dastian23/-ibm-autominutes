@@ -19,7 +19,7 @@ import { meetingsApi, ApiError } from '@/lib/api'
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required').max(200, 'Title is too long'),
-  description: z.string().min(1, 'Description is required').max(2000, 'Description is too long'),
+  description: z.string().max(2000, 'Description is too long').optional().or(z.literal('')),
   transcript: z.string().min(1, 'Transcript is required').max(100000, 'Transcript is too long'),
 })
 

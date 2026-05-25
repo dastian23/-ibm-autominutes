@@ -18,7 +18,6 @@ import { useAuthStore } from '@/store/authStore'
 
 const schema = z.object({
   title: z.string().min(1, 'Title is required').max(200, 'Title is too long'),
-  description: z.string().min(1, 'Description is required').max(2000, 'Description is too long'),
   transcript: z
     .string()
     .min(1, 'Transcript is required')
@@ -47,7 +46,6 @@ export default function NewMeetingPage() {
     try {
       const meeting = await meetingsApi.create(userId, {
         title: data.title,
-        description: data.description,
         transcript: data.transcript,
       })
       router.push(`/meetings/${meeting.id}`)
@@ -78,14 +76,6 @@ export default function NewMeetingPage() {
             <Label htmlFor="title">Title</Label>
             <Input id="title" placeholder="" autoFocus {...register('title')} />
             {errors.title && <p className="text-destructive text-sm">{errors.title.message}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="description">Description</Label>
-            <Textarea id="description" placeholder="" rows={3} {...register('description')} />
-            {errors.description && (
-              <p className="text-destructive text-sm">{errors.description.message}</p>
-            )}
           </div>
 
           <div className="space-y-1.5">
