@@ -1,7 +1,8 @@
 package com.redevo.autominutes.service;
 
-import java.util.UUID;
+import com.redevo.autominutes.model.ActionResult;
 
 public interface AiService {
-    void summariseMeeting(Long meetingID);
+    void summariseMeeting(Long meetingId);
+    ActionResult runCustomAction(Long meetingId, Long customActionTypeId);
 }

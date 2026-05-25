@@ -2,9 +2,11 @@ package com.redevo.autominutes.service;
 
 import com.redevo.autominutes.model.ActionResult;
 import com.redevo.autominutes.model.ActionType;
+import com.redevo.autominutes.model.CustomActionType;
 import com.redevo.autominutes.model.Meeting;
 import com.redevo.autominutes.repository.ActionResultRepository;
 import com.redevo.autominutes.repository.ActionTypeRepository;
+import com.redevo.autominutes.repository.CustomActionTypeRepository;
 import com.redevo.autominutes.repository.MeetingRepository;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -27,7 +29,7 @@ import java.util.stream.Collectors;
 @ConditionalOnProperty(name = "USE_MOCK_AI", havingValue = "false", matchIfMissing = true)
 public class OllamaAiService implements AiService {
 
-    private static final String systemText = """
+    private static final String SYSTEM_TEXT_XML = """
             You are an AI assistant. Your purpose is to analyse meeting transcripts based on action items.
             You shall only do what the action item tells you to, nothing more or less, no intro or outro.
             For each action provided, you will respond with the result in and ONLY in the following XML format:
@@ -37,23 +39,32 @@ public class OllamaAiService implements AiService {
             Do NOT use any other tags. Do NOT add anything outside the action tags.
             """;
 
+    private static final String SYSTEM_TEXT_PLAIN = """
+            You are an AI assistant analyzing a meeting transcript.
+            Respond in plain text only. No XML tags, no markdown, no preamble, no epilogue.
+            Just give a direct, concise answer to the user's instruction based on the transcript.
+            """;
+
     private static final Pattern ACTION_PATTERN =
         Pattern.compile("<action id=\"(\\d+)\">(.*?)</action>", Pattern.DOTALL);
 
     private final ChatModel chatModel;
     private final ActionResultRepository actionResultRepository;
     private final ActionTypeRepository actionTypeRepository;
+    private final CustomActionTypeRepository customActionTypeRepository;
     private final MeetingRepository meetingRepository;
 
     public OllamaAiService(
         ChatModel chatModel,
         ActionResultRepository actionResultRepository,
         ActionTypeRepository actionTypeRepository,
+        CustomActionTypeRepository customActionTypeRepository,
         MeetingRepository meetingRepository
     ) {
         this.chatModel = chatModel;
         this.actionResultRepository = actionResultRepository;
         this.actionTypeRepository = actionTypeRepository;
+        this.customActionTypeRepository = customActionTypeRepository;
         this.meetingRepository = meetingRepository;
     }
 
@@ -66,7 +77,7 @@ public class OllamaAiService implements AiService {
             return;
         }
 
-        Prompt prompt = buildPrompt(meeting.getTranscript(), allTypes);
+        Prompt prompt = buildXmlPrompt(meeting.getTranscript(), allTypes);
         ChatResponse response = chatModel.call(prompt);
         String responseText = response.getResult().getOutput().getText();
 
@@ -74,7 +85,26 @@ public class OllamaAiService implements AiService {
         saveResults(meeting, allTypes, resultsByActionTypeId);
     }
 
-    private Prompt buildPrompt(String transcript, List<ActionType> actions) {
+    @Override
+    public ActionResult runCustomAction(Long meetingId, Long customActionTypeId) {
+        Meeting meeting = meetingRepository.findMeetingById(meetingId);
+        CustomActionType customType = customActionTypeRepository.findById(customActionTypeId)
+            .orElseThrow(() -> new RuntimeException("CustomActionType not found with id: " + customActionTypeId));
+
+        Prompt prompt = buildPlainPrompt(meeting.getTranscript(), customType.getPrompt());
+        ChatResponse response = chatModel.call(prompt);
+        String responseText = response.getResult().getOutput().getText().trim();
+
+        ActionResult actionResult = new ActionResult();
+        actionResult.setMeeting(meeting);
+        actionResult.setCustomActionType(customType);
+        actionResult.setResult(responseText);
+        actionResult.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+
+        return actionResultRepository.save(actionResult);
+    }
+
+    private Prompt buildXmlPrompt(String transcript, List<ActionType> actions) {
         String actionList = actions.stream()
             .map(a -> "- id=" + a.getId() + ": " + a.getPrompt())
             .collect(Collectors.joining("\n"));
@@ -87,7 +117,21 @@ public class OllamaAiService implements AiService {
             """ + actionList;
 
         return new Prompt(List.of(
-            new SystemMessage(systemText),
+            new SystemMessage(SYSTEM_TEXT_XML),
+            new UserMessage(userText)
+        ));
+    }
+
+    private Prompt buildPlainPrompt(String transcript, String userInstruction) {
+        String userText = """
+            Transcript:
+            """ + transcript + """
+
+            Instruction:
+            """ + userInstruction;
+
+        return new Prompt(List.of(
+            new SystemMessage(SYSTEM_TEXT_PLAIN),
             new UserMessage(userText)
         ));
     }
@@ -113,7 +157,7 @@ public class OllamaAiService implements AiService {
             }
 
             ActionResult target = existing.stream()
-                .filter(ar -> ar.getActionType().getId().equals(type.getId()))
+                .filter(ar -> ar.getActionType() != null && ar.getActionType().getId().equals(type.getId()))
                 .findFirst()
                 .orElseGet(() -> {
                     ActionResult fresh = new ActionResult();

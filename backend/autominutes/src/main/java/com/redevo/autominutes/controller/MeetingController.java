@@ -1,11 +1,16 @@
 package com.redevo.autominutes.controller;
 
+import com.redevo.autominutes.dto.CustomActionRequestDto;
+import com.redevo.autominutes.dto.CustomActionTypeDto;
 import com.redevo.autominutes.dto.MeetingDto;
 import com.redevo.autominutes.dto.MeetingFilter;
+import com.redevo.autominutes.model.ActionResult;
+import com.redevo.autominutes.model.CustomActionType;
 import com.redevo.autominutes.model.Meeting;
 import com.redevo.autominutes.model.MeetingUser;
 import com.redevo.autominutes.repository.MeetingRepository;
 import com.redevo.autominutes.service.AiService;
+import com.redevo.autominutes.service.CustomActionTypeService;
 import com.redevo.autominutes.service.MeetingService;
 import com.redevo.autominutes.service.MeetingUserService;
 import org.springframework.http.HttpStatus;
@@ -22,13 +27,15 @@ public class MeetingController {
     private final MeetingService meetingService;
     private final MeetingUserService meetingUserService;
     private final AiService aiService;
+    private final CustomActionTypeService customActionTypeService;
     private final MeetingRepository meetingRepository;
 
-    public MeetingController(MeetingService meetingService, MeetingUserService meetingUserService, MeetingRepository meetingRepository, AiService aiService) {
+    public MeetingController(MeetingService meetingService, MeetingUserService meetingUserService, MeetingRepository meetingRepository, AiService aiService, CustomActionTypeService customActionTypeService) {
         this.meetingService = meetingService;
         this.meetingUserService = meetingUserService;
         this.meetingRepository = meetingRepository;
         this.aiService = aiService;
+        this.customActionTypeService = customActionTypeService;
     }
 
     // GET /api/meetings?userId=X (optional filter by user)
@@ -86,5 +93,17 @@ public class MeetingController {
     public ResponseEntity<Void> summariseMeeting(@PathVariable Long id) {
         aiService.summariseMeeting(id);
         return ResponseEntity.accepted().build();
+    }
+
+    // POST /api/meetings/{id}/custom-actions
+    @PostMapping("/{id}/custom-actions")
+    public ResponseEntity<ActionResult> runCustomAction(
+        @PathVariable Long id,
+        @RequestBody CustomActionRequestDto request
+    ) {
+        CustomActionTypeDto dto = new CustomActionTypeDto(request.getName(), request.getPrompt());
+        CustomActionType created = customActionTypeService.createCustomActionType(dto);
+        ActionResult result = aiService.runCustomAction(id, created.getId());
+        return new ResponseEntity<>(result, HttpStatus.CREATED);
     }
 }

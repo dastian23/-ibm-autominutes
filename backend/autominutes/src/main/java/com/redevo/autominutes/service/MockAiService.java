@@ -2,9 +2,11 @@ package com.redevo.autominutes.service;
 
 import com.redevo.autominutes.model.ActionResult;
 import com.redevo.autominutes.model.ActionType;
+import com.redevo.autominutes.model.CustomActionType;
 import com.redevo.autominutes.model.Meeting;
 import com.redevo.autominutes.repository.ActionResultRepository;
 import com.redevo.autominutes.repository.ActionTypeRepository;
+import com.redevo.autominutes.repository.CustomActionTypeRepository;
 import com.redevo.autominutes.repository.MeetingRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -18,18 +20,22 @@ import java.util.List;
 public class MockAiService implements AiService {
 
     private static final String MOCK_RESULT = "[Mock] This is a placeholder result generated without calling the real AI.";
+    private static final String MOCK_CUSTOM_RESULT = "[Mock] This is a placeholder plain-text answer to your custom action.";
 
     private final ActionResultRepository actionResultRepository;
     private final ActionTypeRepository actionTypeRepository;
+    private final CustomActionTypeRepository customActionTypeRepository;
     private final MeetingRepository meetingRepository;
 
     public MockAiService(
         ActionResultRepository actionResultRepository,
         ActionTypeRepository actionTypeRepository,
+        CustomActionTypeRepository customActionTypeRepository,
         MeetingRepository meetingRepository
     ) {
         this.actionResultRepository = actionResultRepository;
         this.actionTypeRepository = actionTypeRepository;
+        this.customActionTypeRepository = customActionTypeRepository;
         this.meetingRepository = meetingRepository;
     }
 
@@ -41,7 +47,7 @@ public class MockAiService implements AiService {
 
         for (ActionType type : allTypes) {
             ActionResult target = existing.stream()
-                .filter(ar -> ar.getActionType().getId().equals(type.getId()))
+                .filter(ar -> ar.getActionType() != null && ar.getActionType().getId().equals(type.getId()))
                 .findFirst()
                 .orElseGet(() -> {
                     ActionResult fresh = new ActionResult();
@@ -54,5 +60,20 @@ public class MockAiService implements AiService {
             target.setResult(MOCK_RESULT);
             actionResultRepository.save(target);
         }
+    }
+
+    @Override
+    public ActionResult runCustomAction(Long meetingId, Long customActionTypeId) {
+        Meeting meeting = meetingRepository.findMeetingById(meetingId);
+        CustomActionType customType = customActionTypeRepository.findById(customActionTypeId)
+            .orElseThrow(() -> new RuntimeException("CustomActionType not found with id: " + customActionTypeId));
+
+        ActionResult result = new ActionResult();
+        result.setMeeting(meeting);
+        result.setCustomActionType(customType);
+        result.setResult(MOCK_CUSTOM_RESULT);
+        result.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
+
+        return actionResultRepository.save(result);
     }
 }
