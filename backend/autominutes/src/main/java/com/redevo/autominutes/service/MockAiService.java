@@ -57,7 +57,7 @@ public class MockAiService implements AiService {
                     return fresh;
                 });
 
-            target.setResult(MOCK_RESULT);
+            target.setResult(resultFor(type));
             actionResultRepository.save(target);
         }
     }
@@ -75,5 +75,29 @@ public class MockAiService implements AiService {
         result.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
 
         return actionResultRepository.save(result);
+    }
+
+    private String resultFor(ActionType type) {
+        if ("Tasks".equalsIgnoreCase(type.getName())) {
+            return """
+                <result>
+                  <task>
+                    <description>Send updated mockups to the design team</description>
+                    <assignee>Priya</assignee>
+                    <status>TODO</status>
+                  </task>
+                  <task>
+                    <description>Review the API contract before Friday standup</description>
+                    <assignee>Marcus</assignee>
+                    <status>IN_PROGRESS</status>
+                  </task>
+                  <task>
+                    <description>Schedule follow-up about rate limiting</description>
+                    <status>TODO</status>
+                  </task>
+                </result>
+                """;
+        }
+        return MOCK_RESULT;
     }
 }
