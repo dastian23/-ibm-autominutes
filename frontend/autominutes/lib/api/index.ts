@@ -126,4 +126,11 @@ export const actionResultsApi = {
   },
 }
 
+export const cardOrderApi = {
+  get: (meetingId: number) =>
+    httpClient.get<{ orderedIds: string }>(`/meetings/${meetingId}/card-order`),
+  save: (meetingId: number, orderedIds: string) =>
+    httpClient.put<{ orderedIds: string }>(`/meetings/${meetingId}/card-order`, { orderedIds }),
+}
+
 export { ApiError } from './errors'

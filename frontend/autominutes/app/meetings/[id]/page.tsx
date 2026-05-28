@@ -48,7 +48,7 @@ import { useMeeting } from '@/hooks/useMeeting'
 import { useParticipants } from '@/hooks/useParticipants'
 import { useActionResults } from '@/hooks/useActionResults'
 import { useAuthStore } from '@/store/authStore'
-import { meetingsApi, meetingUsersApi, ApiError } from '@/lib/api'
+import { meetingsApi, meetingUsersApi, cardOrderApi, ApiError } from '@/lib/api'
 import type { ActionResult, MeetingUser, User } from '@/lib/types'
 
 export default function MeetingDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -333,23 +333,22 @@ function AiResults({
 }) {
   const showLoader = isLoading || (isProcessing && results.length === 0)
 
-  const storageKey = `card-order-${meetingId}`
-  const [itemOrder, setItemOrder] = useState<number[]>(() => {
-    if (typeof window === 'undefined') return []
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    } catch {
-      return []
-    }
-  })
+  const [itemOrder, setItemOrder] = useState<number[]>(() =>
+    results.map((r) => r.id),
+  )
 
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(itemOrder))
-    } catch {
-      /* localStorage not available */
-    }
-  }, [storageKey, itemOrder])
+    cardOrderApi.get(meetingId).then((res) => {
+      if (res.orderedIds) {
+        try {
+          const parsed = JSON.parse(res.orderedIds)
+          if (Array.isArray(parsed)) setItemOrder(parsed)
+        } catch {
+          /* ignore */
+        }
+      }
+    })
+  }, [meetingId])
 
   const sortedResults = useMemo(() => {
     const map = new Map(results.map((r) => [r.id, r]))
@@ -384,9 +383,11 @@ function AiResults({
       if (oldIndex === -1 || newIndex === -1) return
 
       const reordered = arrayMove(sortedResults, oldIndex, newIndex)
-      setItemOrder(reordered.map((r) => r.id))
+      const newOrder = reordered.map((r) => r.id)
+      setItemOrder(newOrder)
+      cardOrderApi.save(meetingId, JSON.stringify(newOrder))
     },
-    [sortedResults],
+    [sortedResults, meetingId],
   )
 
   if (showLoader) {
