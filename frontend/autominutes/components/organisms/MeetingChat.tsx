@@ -5,10 +5,10 @@ import { format } from 'date-fns'
 import {
   ArrowLeftFromLine,
   ArrowRightFromLine,
+  ArrowUp,
   Download,
   File,
   MessageCircle,
-  Send,
   X,
   Reply,
   Paperclip,
@@ -123,7 +123,7 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
 
   return (
     <div
-      className={`fixed top-14 bottom-0 z-40 flex w-[360px] flex-col bg-background ${sideClasses} border-border shadow-lg`}
+      className={`fixed top-14 bottom-0 z-40 flex w-[360px] flex-col bg-card text-card-foreground ${sideClasses} border-border shadow-lg`}
     >
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-1">
@@ -203,9 +203,9 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
               size="icon-sm"
               onClick={handleSend}
               disabled={!text.trim()}
-              className="flex items-center justify-center"
+              className="size-8 rounded-full"
             >
-              <Send className="size-3.5" />
+              <ArrowUp className="size-4" />
             </Button>
       </div>
 
