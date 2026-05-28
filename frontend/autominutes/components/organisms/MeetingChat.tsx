@@ -13,6 +13,7 @@ import {
   Reply,
   Paperclip,
   Loader2,
+  ArrowLeft,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useChat } from '@/hooks/useChat'
@@ -30,7 +31,15 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
   const [text, setText] = useState('')
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [preview, setPreview] = useState<{ url: string; name: string; isImage: boolean } | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!preview) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreview(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [preview])
   const prevCountRef = useRef(messages.length)
 
   useEffect(() => {
@@ -143,12 +152,13 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
         ) : messages.length === 0 ? (
           <p className="text-muted-foreground py-8 text-center text-sm">No messages yet</p>
         ) : (
-          messages.map((msg) => (
+              messages.map((msg) => (
             <ChatBubble
               key={msg.id}
               msg={msg}
               isOwn={msg.senderId === currentUser?.id}
               onReply={() => setReplyTo(msg)}
+              onPreview={(url, name, isImage) => setPreview({ url, name, isImage })}
             />
           ))
         )}
@@ -198,6 +208,48 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
               <Send className="size-3.5" />
             </Button>
       </div>
+
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70"
+          onClick={() => setPreview(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-[90vw]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute -top-10 right-0 flex gap-2">
+              <button
+                onClick={() => setPreview(null)}
+                className="flex items-center gap-1 rounded-md bg-white/20 px-3 py-1 text-sm text-white backdrop-blur hover:bg-white/30"
+              >
+                <ArrowLeft className="size-4" />
+                Back
+              </button>
+            </div>
+            {preview.isImage ? (
+              <img
+                src={preview.url}
+                alt={preview.name}
+                className="max-h-[85vh] max-w-[85vw] rounded object-contain"
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-4 rounded-lg bg-background p-8">
+                <File className="size-16 text-muted-foreground" />
+                <p className="text-lg font-medium">{preview.name}</p>
+                <a
+                  href={preview.url}
+                  download={preview.name}
+                  className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90"
+                >
+                  <Download className="size-4" />
+                  Download
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -224,10 +276,12 @@ function ChatBubble({
   msg,
   isOwn,
   onReply,
+  onPreview,
 }: {
   msg: ChatMessage
   isOwn: boolean
   onReply: () => void
+  onPreview: (url: string, name: string, isImage: boolean) => void
 }) {
   const time = format(new Date(msg.createdAt), 'HH:mm')
   const senderName = msg.senderName ?? msg.senderEmail
@@ -259,32 +313,34 @@ function ChatBubble({
             <div className="mb-1 space-y-1">
               {isImage ? (
                 <div className="relative">
-                  <img
-                    src={fileUrl}
-                    alt={msg.fileName ?? 'image'}
-                    className="max-h-48 w-full rounded object-contain bg-black/5"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none'
-                    }}
-                  />
-                  <a
-                    href={fileUrl}
-                    download={msg.fileName}
+                  <button
+                    onClick={() => onPreview(fileUrl, msg.fileName ?? 'image', true)}
+                    className="w-full text-left"
+                  >
+                    <img
+                      src={fileUrl}
+                      alt={msg.fileName ?? 'image'}
+                      className="max-h-48 w-full cursor-pointer rounded object-contain bg-black/5"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none'
+                      }}
+                    />
+                  </button>
+                  <button
+                    onClick={() => onPreview(fileUrl, msg.fileName ?? 'image', true)}
                     className="text-[11px] underline underline-offset-2 hover:no-underline inline-flex items-center gap-1 mt-1 opacity-70 hover:opacity-100"
                   >
-                    <Download className="size-3" />
-                    {msg.fileName ?? 'Download'}
-                  </a>
+                    <span>{msg.fileName ?? 'View full size'}</span>
+                  </button>
                 </div>
               ) : (
-                <a
-                  href={fileUrl}
-                  download={msg.fileName}
-                  className="flex items-center gap-1.5 underline underline-offset-2 hover:no-underline"
+                <button
+                  onClick={() => onPreview(fileUrl, msg.fileName ?? 'Download file', false)}
+                  className="flex w-full items-center gap-1.5 underline underline-offset-2 hover:no-underline"
                 >
                   <File className="size-4" />
                   <span className="truncate">{msg.fileName ?? 'Download file'}</span>
-                </a>
+                </button>
               )}
             </div>
           )}
