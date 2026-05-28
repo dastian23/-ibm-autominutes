@@ -21,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Service
 @ConditionalOnProperty(name = "USE_MOCK_AI", havingValue = "false", matchIfMissing = true)
@@ -84,13 +85,17 @@ public class OllamaAiService implements AiService {
 
         List<ActionResult> existing = actionResultRepository.findByMeetingId(meeting.getId());
 
-        for (ActionType type : allTypes) {
-            String resultText = runSingleAction(meeting.getTranscript(), type.getPrompt());
-            if (resultText == null || resultText.isBlank()) {
-                continue;
-            }
-            upsertActionResult(meeting, type, resultText, existing);
-        }
+        List<CompletableFuture<Void>> futures = allTypes.stream()
+            .map(type -> CompletableFuture.runAsync(() -> {
+                String resultText = runSingleAction(meeting.getTranscript(), type.getPrompt());
+                if (resultText == null || resultText.isBlank()) return;
+                synchronized (this) {
+                    upsertActionResult(meeting, type, resultText, existing);
+                }
+            }))
+            .collect(Collectors.toList());
+
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 
         String superSummary = actionResultRepository.findByMeetingId(meetingId).stream()
             .filter(ar -> ar.getActionType() != null && "Super-summarize".equals(ar.getActionType().getName()))
