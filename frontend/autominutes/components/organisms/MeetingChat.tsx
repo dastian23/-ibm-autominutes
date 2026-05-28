@@ -5,8 +5,8 @@ import { format } from 'date-fns'
 import {
   ArrowLeftFromLine,
   ArrowRightFromLine,
+  Download,
   File,
-  Image,
   MessageCircle,
   Send,
   X,
@@ -210,6 +210,15 @@ function resolveFileUrl(url: string | null): string | null {
   return `${API_BASE}${url}`
 }
 
+const IMAGE_EXTENSIONS = /\.(jpe?g|png|gif|webp|bmp|svg|heic|avif)$/i
+
+function isImageFile(msg: ChatMessage): boolean {
+  if (msg.fileType?.startsWith('image/')) return true
+  if (msg.fileName && IMAGE_EXTENSIONS.test(msg.fileName)) return true
+  if (msg.fileUrl && IMAGE_EXTENSIONS.test(msg.fileUrl)) return true
+  return false
+}
+
 function ChatBubble({
   msg,
   isOwn,
@@ -222,6 +231,7 @@ function ChatBubble({
   const time = format(new Date(msg.createdAt), 'HH:mm')
   const senderName = msg.senderName ?? msg.senderEmail
   const fileUrl = resolveFileUrl(msg.fileUrl)
+  const isImage = isImageFile(msg)
 
   return (
     <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
@@ -245,13 +255,26 @@ function ChatBubble({
           }`}
         >
           {fileUrl && (
-            <div className="mb-1">
-              {msg.fileType?.startsWith('image/') ? (
-                <img
-                  src={fileUrl}
-                  alt={msg.fileName ?? 'image'}
-                  className="max-h-48 rounded object-contain"
-                />
+            <div className="mb-1 space-y-1">
+              {isImage ? (
+                <div className="relative">
+                  <img
+                    src={fileUrl}
+                    alt={msg.fileName ?? 'image'}
+                    className="max-h-48 w-full rounded object-contain bg-black/5"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none'
+                    }}
+                  />
+                  <a
+                    href={fileUrl}
+                    download={msg.fileName}
+                    className="text-[11px] underline underline-offset-2 hover:no-underline inline-flex items-center gap-1 mt-1 opacity-70 hover:opacity-100"
+                  >
+                    <Download className="size-3" />
+                    {msg.fileName ?? 'Download'}
+                  </a>
+                </div>
               ) : (
                 <a
                   href={fileUrl}
@@ -259,7 +282,7 @@ function ChatBubble({
                   className="flex items-center gap-1.5 underline underline-offset-2 hover:no-underline"
                 >
                   <File className="size-4" />
-                  {msg.fileName ?? 'Download file'}
+                  <span className="truncate">{msg.fileName ?? 'Download file'}</span>
                 </a>
               )}
             </div>
