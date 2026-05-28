@@ -71,6 +71,8 @@ export const chatApi = {
     httpClient.get<ChatMessage[]>(`/meetings/${meetingId}/chat`),
   send: (meetingId: number, input: SendMessageInput) =>
     httpClient.post<ChatMessage>(`/meetings/${meetingId}/chat`, input),
+  update: (meetingId: number, messageId: number, content: string) =>
+    httpClient.put<ChatMessage>(`/meetings/${meetingId}/chat/${messageId}`, { content }),
   uploadFile: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)

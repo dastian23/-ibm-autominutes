@@ -1,6 +1,7 @@
 package com.redevo.autominutes.controller;
 
 import com.redevo.autominutes.dto.ChatMessageDto;
+import com.redevo.autominutes.dto.EditMessageDto;
 import com.redevo.autominutes.dto.SendMessageDto;
 import com.redevo.autominutes.model.ChatMessage;
 import com.redevo.autominutes.model.Meeting;
@@ -63,6 +64,29 @@ public class ChatController {
         return ResponseEntity.ok(out);
     }
 
+    @PutMapping("/{messageId}")
+    public ResponseEntity<ChatMessageDto> editMessage(
+            @PathVariable Long meetingId,
+            @PathVariable Long messageId,
+            @RequestBody EditMessageDto dto,
+            Authentication auth) {
+        User sender = (User) auth.getPrincipal();
+        ChatMessage msg = chatMessageRepository.findById(messageId)
+                .orElseThrow(() -> new RuntimeException("Message not found"));
+
+        if (!msg.getSender().getId().equals(sender.getId())) {
+            return ResponseEntity.status(403).build();
+        }
+
+        msg.setContent(dto.getContent());
+        msg.setEditedAt(LocalDateTime.now(ZoneOffset.UTC));
+        chatMessageRepository.save(msg);
+
+        ChatMessageDto out = toDto(msg);
+        messagingTemplate.convertAndSend("/topic/meetings/" + meetingId, out);
+        return ResponseEntity.ok(out);
+    }
+
     private ChatMessageDto toDto(ChatMessage msg) {
         ChatMessageDto dto = new ChatMessageDto();
         dto.setId(msg.getId());
@@ -76,6 +100,7 @@ public class ChatController {
         dto.setFileType(msg.getFileType());
         dto.setReplyToId(msg.getReplyToId());
         dto.setCreatedAt(msg.getCreatedAt());
+        dto.setEditedAt(msg.getEditedAt());
 
         if (msg.getReplyToId() != null) {
             chatMessageRepository.findById(msg.getReplyToId()).ifPresent(reply -> {

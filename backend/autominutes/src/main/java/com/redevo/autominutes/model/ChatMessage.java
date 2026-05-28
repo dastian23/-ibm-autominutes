@@ -32,6 +32,8 @@ public class ChatMessage {
 
     private LocalDateTime createdAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
+    private LocalDateTime editedAt;
+
     public ChatMessage() {}
 
     public Long getId() { return id; }
@@ -60,4 +62,7 @@ public class ChatMessage {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getEditedAt() { return editedAt; }
+    public void setEditedAt(LocalDateTime editedAt) { this.editedAt = editedAt; }
 }

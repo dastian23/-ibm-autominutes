@@ -112,6 +112,7 @@ export interface ChatMessage {
   replyToSenderName: string | null
   replyToContent: string | null
   createdAt: string
+  editedAt: string | null
 }
 
 export interface SendMessageInput {

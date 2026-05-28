@@ -36,7 +36,12 @@ export function useChat(meetingId: number) {
         client.subscribe(`/topic/meetings/${meetingId}`, (message) => {
           const msg: ChatMessage = JSON.parse(message.body)
           setMessages((prev) => {
-            if (prev.some((m) => m.id === msg.id)) return prev
+            const idx = prev.findIndex((m) => m.id === msg.id)
+            if (idx >= 0) {
+              const updated = [...prev]
+              updated[idx] = msg
+              return updated
+            }
             return [...prev, msg]
           })
         })
@@ -72,6 +77,7 @@ export function useChat(meetingId: number) {
         replyToSenderName: null,
         replyToContent: null,
         createdAt: new Date().toISOString(),
+        editedAt: null,
       }
       setMessages((prev) => [...prev, optimistic])
 
@@ -85,5 +91,14 @@ export function useChat(meetingId: number) {
     [meetingId, token, user],
   )
 
-  return { messages, connected, loading, sendMessage }
+  const editMessage = useCallback(
+    async (messageId: number, newContent: string) => {
+      if (!token) return
+      const saved = await chatApi.update(meetingId, messageId, newContent)
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? saved : m)))
+    },
+    [meetingId, token],
+  )
+
+  return { messages, connected, loading, sendMessage, editMessage }
 }

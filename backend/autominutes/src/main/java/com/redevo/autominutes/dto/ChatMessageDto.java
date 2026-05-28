@@ -18,6 +18,8 @@ public class ChatMessageDto {
     private String replyToContent;
     private LocalDateTime createdAt;
 
+    private LocalDateTime editedAt;
+
     public ChatMessageDto() {}
 
     public Long getId() { return id; }
@@ -58,4 +60,7 @@ public class ChatMessageDto {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getEditedAt() { return editedAt; }
+    public void setEditedAt(LocalDateTime editedAt) { this.editedAt = editedAt; }
 }
