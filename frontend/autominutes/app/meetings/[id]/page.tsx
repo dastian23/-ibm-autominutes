@@ -537,17 +537,15 @@ function ResultCard({
       <Card className="shadow-sm max-h-[440px] flex flex-col">
         <CardHeader className="flex flex-row items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            {canEdit && (
-              <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing touch-none self-stretch flex items-center"
-                aria-label="Drag to reorder"
-                {...attributes}
-                {...listeners}
-              >
-                <GripVertical className="size-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing touch-none self-stretch flex items-center"
+              aria-label="Drag to reorder"
+              {...attributes}
+              {...listeners}
+            >
+              <GripVertical className="size-4" />
+            </button>
             <CardTitle className="text-base truncate">{title}</CardTitle>
           </div>
           {canEdit && !isEditing && (
