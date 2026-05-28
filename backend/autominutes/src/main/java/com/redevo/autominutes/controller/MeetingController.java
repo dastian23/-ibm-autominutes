@@ -78,6 +78,14 @@ public class MeetingController {
         return new ResponseEntity<>(meetingService.createMeeting(dto), HttpStatus.CREATED);
     }
 
+    // GET /api/meetings/recent/{userId}?limit=5
+    @GetMapping("/recent/{userId}")
+    public List<Meeting> getRecentMeetings(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "5") int limit) {
+        return meetingService.getRecentMeetingsForUser(userId, limit);
+    }
+
     // PUT or PATCH /api/meetings/{id}
     @PutMapping("/{id}")
     @PatchMapping("/{id}")

@@ -1,5 +1,6 @@
 package com.redevo.autominutes.controller;
 
+import com.redevo.autominutes.dto.UpdateProfileDto;
 import com.redevo.autominutes.dto.UserDto;
 import com.redevo.autominutes.dto.UserFilter;
 import com.redevo.autominutes.model.User;
@@ -43,6 +44,12 @@ public class UserController {
     @PatchMapping("/{id}")
     public User updateUser(@PathVariable Long id, @RequestBody UserDto dto) {
         return userService.updateUser(id, dto);
+    }
+
+    // PATCH /api/users/{id}/profile
+    @PatchMapping("/{id}/profile")
+    public User updateProfile(@PathVariable Long id, @RequestBody UpdateProfileDto dto) {
+        return userService.updateProfile(id, dto.getName());
     }
 
     // DELETE /api/users/{id}

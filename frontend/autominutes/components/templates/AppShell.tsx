@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { LogOut } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { Button } from '@/components/ui/button'
+import { UserDropdown } from '@/components/organisms/UserDropdown'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -35,8 +36,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Autominutes
           </Link>
 
-          <div className="flex items-center gap-3">
-            <span className="text-muted-foreground hidden text-sm sm:inline">{user.email}</span>
+          <div className="flex items-center gap-2">
+            <UserDropdown />
             <Button
               variant="destructive"
               size="sm"

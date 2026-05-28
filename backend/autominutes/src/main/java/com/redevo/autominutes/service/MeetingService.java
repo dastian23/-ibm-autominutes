@@ -10,6 +10,7 @@ import com.redevo.autominutes.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -58,6 +59,14 @@ public class MeetingService {
 
     public List<Meeting> getMeetingsForUser(Long userId) {
         List<Meeting> meetings = meetingRepository.findByCreatorIdOrParticipant(userId);
+        meetings.forEach(m ->
+            m.setParticipantCount(meetingUserRepository.findByMeetingId(m.getId()).size())
+        );
+        return meetings;
+    }
+
+    public List<Meeting> getRecentMeetingsForUser(Long userId, int limit) {
+        List<Meeting> meetings = meetingRepository.findRecentByUserId(userId, PageRequest.of(0, limit));
         meetings.forEach(m ->
             m.setParticipantCount(meetingUserRepository.findByMeetingId(m.getId()).size())
         );

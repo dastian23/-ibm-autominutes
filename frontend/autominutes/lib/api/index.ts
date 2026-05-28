@@ -12,6 +12,7 @@ import type {
   MeetingUserInput,
   RegisterInput,
   ResetPasswordInput,
+  UpdateProfileInput,
   User,
 } from '@/lib/types'
 
@@ -28,6 +29,8 @@ export const authApi = {
 
 export const usersApi = {
   list: () => httpClient.get<User[]>('/users'),
+  updateProfile: (id: number, input: UpdateProfileInput) =>
+    httpClient.patch<User>(`/users/${id}/profile`, input),
 }
 
 export interface MeetingFilterParams {
@@ -57,6 +60,8 @@ export const meetingsApi = {
   update: (id: number, input: MeetingUpdateInput) =>
     httpClient.put<Meeting>(`/meetings/${id}`, input),
   delete: (id: number) => httpClient.del(`/meetings/${id}`),
+  recent: (userId: number, limit = 5) =>
+    httpClient.get<Meeting[]>(`/meetings/recent/${userId}?limit=${limit}`),
 }
 
 export const meetingUsersApi = {

@@ -34,6 +34,10 @@ export interface AuthSession {
   token: string
 }
 
+export interface UpdateProfileInput {
+  name: string
+}
+
 export interface MeetingUser {
   id: number
   meetingId: number

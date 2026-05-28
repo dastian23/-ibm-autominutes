@@ -55,6 +55,14 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    public User updateProfile(Long id, String name) {
+        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found: " + id));
+        if (name != null && !name.isBlank()) {
+            user.setName(name);
+        }
+        return userRepository.save(user);
+    }
+
     // Operation: Delete a specific user
     public void deleteUser(Long id) {
         if (!userRepository.existsById(id)) {
