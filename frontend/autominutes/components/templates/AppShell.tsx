@@ -38,10 +38,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground hidden text-sm sm:inline">{user.email}</span>
             <Button
-              variant="ghost"
+              variant="destructive"
               size="sm"
               onClick={handleLogout}
-              className="text-muted-foreground hover:text-foreground"
             >
               <LogOut className="size-4" />
               <span className="ml-1.5 hidden sm:inline">Sign out</span>

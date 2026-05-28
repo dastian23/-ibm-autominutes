@@ -4,17 +4,26 @@ import type {
   AuthCredentials,
   AuthSession,
   CustomActionRequest,
+  ForgotPasswordInput,
   Meeting,
   MeetingCreateInput,
   MeetingUpdateInput,
   MeetingUser,
   MeetingUserInput,
+  RegisterInput,
+  ResetPasswordInput,
   User,
 } from '@/lib/types'
 
 export const authApi = {
   login: (credentials: AuthCredentials) =>
     httpClient.post<AuthSession>('/auth/login', credentials),
+  register: (input: RegisterInput) =>
+    httpClient.post<AuthSession>('/auth/register', input),
+  forgotPassword: (input: ForgotPasswordInput) =>
+    httpClient.post<string>('/auth/forgot-password', input),
+  resetPassword: (input: ResetPasswordInput) =>
+    httpClient.post<string>('/auth/reset-password', input),
 }
 
 export const usersApi = {

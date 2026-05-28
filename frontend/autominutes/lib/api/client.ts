@@ -2,20 +2,36 @@ import { ApiError } from './errors'
 
 const BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '')
 
+let getToken: (() => string | null) | null = null
+
+export function setTokenGetter(fn: () => string | null) {
+  getToken = fn
+}
+
 async function request<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
+  skipAuth = false,
 ): Promise<T> {
   if (!BASE_URL) {
     throw new ApiError('NEXT_PUBLIC_API_BASE_URL is not set.', 0)
+  }
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+
+  if (!skipAuth && getToken) {
+    const token = getToken()
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
   }
 
   let response: Response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: 'no-store',
     })
@@ -30,6 +46,7 @@ async function request<T>(
   if (!response.ok) {
     const message =
       (data && typeof data === 'object' && 'message' in data && String(data.message)) ||
+      (typeof data === 'string' ? data : '') ||
       `Request failed (${response.status})`
     throw new ApiError(message, response.status)
   }

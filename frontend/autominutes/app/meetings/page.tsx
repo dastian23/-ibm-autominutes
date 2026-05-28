@@ -74,7 +74,7 @@ export default function MeetingsPage() {
           </div>
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as 'createdAt' | 'title')}>
             <SelectTrigger className="w-32">
-              <SelectValue />
+              <SelectValue>{sortBy === 'createdAt' ? 'Date' : 'Title'}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="createdAt">Date</SelectItem>

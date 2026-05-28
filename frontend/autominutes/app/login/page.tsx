@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -108,6 +109,21 @@ export default function LoginPage() {
               <Button type="submit" className="mt-2 w-full" disabled={submitting}>
                 {submitting ? 'Signing in…' : 'Sign in'}
               </Button>
+
+              <div className="flex items-center justify-between text-sm">
+                <Link
+                  href="/forgot-password"
+                  className="text-muted-foreground hover:text-foreground underline underline-offset-4"
+                >
+                  Forgot password?
+                </Link>
+                <Link
+                  href="/register"
+                  className="text-foreground underline underline-offset-4 hover:no-underline"
+                >
+                  Create account
+                </Link>
+              </div>
             </form>
           </CardContent>
         </Card>

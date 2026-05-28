@@ -14,9 +14,24 @@ export interface AuthCredentials {
   password: string
 }
 
+export interface RegisterInput {
+  name: string
+  email: string
+  password: string
+}
+
+export interface ForgotPasswordInput {
+  email: string
+}
+
+export interface ResetPasswordInput {
+  token: string
+  newPassword: string
+}
+
 export interface AuthSession {
   user: User
-  token?: string
+  token: string
 }
 
 export interface MeetingUser {

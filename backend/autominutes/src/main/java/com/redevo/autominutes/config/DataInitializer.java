@@ -5,6 +5,7 @@ import com.redevo.autominutes.model.User;
 import com.redevo.autominutes.repository.ActionTypeRepository;
 import com.redevo.autominutes.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -16,10 +17,14 @@ public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;
     private final ActionTypeRepository actionTypeRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public DataInitializer(UserRepository userRepository, ActionTypeRepository actionTypeRepository) {
+    public DataInitializer(UserRepository userRepository,
+                           ActionTypeRepository actionTypeRepository,
+                           PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.actionTypeRepository = actionTypeRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -42,7 +47,7 @@ public class DataInitializer implements CommandLineRunner {
         if (!existing.isEmpty()) {
             User u = existing.get(0);
             u.setName(name);
-            u.setPassword(password);
+            u.setPassword(passwordEncoder.encode(password));
             u.setIsAdmin(isAdmin);
             u.setStatus("ACTIVE");
             userRepository.save(u);
@@ -51,7 +56,7 @@ public class DataInitializer implements CommandLineRunner {
         User user = new User();
         user.setName(name);
         user.setEmail(email);
-        user.setPassword(password);
+        user.setPassword(passwordEncoder.encode(password));
         user.setIsAdmin(isAdmin);
         user.setStatus("ACTIVE");
         userRepository.save(user);
