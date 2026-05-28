@@ -18,7 +18,13 @@ async function request<T>(
     throw new ApiError('NEXT_PUBLIC_API_BASE_URL is not set.', 0)
   }
 
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const headers: Record<string, string> = {}
+
+  const isFormData = body instanceof FormData
+
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json'
+  }
 
   if (!skipAuth && getToken) {
     const token = getToken()
@@ -32,7 +38,7 @@ async function request<T>(
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
       cache: 'no-store',
     })
   } catch {

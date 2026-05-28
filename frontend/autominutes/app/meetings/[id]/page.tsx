@@ -43,6 +43,7 @@ import { InviteParticipantsDialog } from '@/components/organisms/InviteParticipa
 import { CustomActionDialog } from '@/components/organisms/CustomActionDialog'
 import { TasksList, extractTaskAssignees, renameTaskAssignee } from '@/components/organisms/TasksList'
 import { PeopleSuggestions } from '@/components/organisms/PeopleSuggestions'
+import { MeetingChat } from '@/components/organisms/MeetingChat'
 import { useMeeting } from '@/hooks/useMeeting'
 import { useParticipants } from '@/hooks/useParticipants'
 import { useActionResults } from '@/hooks/useActionResults'
@@ -270,6 +271,8 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
         onOpenChange={setCustomOpen}
         onSubmit={addCustom}
       />
+
+      <MeetingChat meetingId={meetingId} />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>

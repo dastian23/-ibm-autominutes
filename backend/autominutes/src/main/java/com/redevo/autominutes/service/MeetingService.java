@@ -4,6 +4,7 @@ import com.redevo.autominutes.dto.MeetingDto;
 import com.redevo.autominutes.dto.MeetingFilter;
 import com.redevo.autominutes.model.Meeting;
 import com.redevo.autominutes.repository.ActionResultRepository;
+import com.redevo.autominutes.repository.ChatMessageRepository;
 import com.redevo.autominutes.repository.MeetingRepository;
 import com.redevo.autominutes.repository.MeetingUserRepository;
 import com.redevo.autominutes.repository.UserRepository;
@@ -29,17 +30,20 @@ public class MeetingService {
     private final UserRepository userRepository;
     private final ActionResultRepository actionResultRepository;
     private final MeetingUserRepository meetingUserRepository;
+    private final ChatMessageRepository chatMessageRepository;
 
     public MeetingService(
         MeetingRepository meetingRepository,
         UserRepository userRepository,
         ActionResultRepository actionResultRepository,
-        MeetingUserRepository meetingUserRepository
+        MeetingUserRepository meetingUserRepository,
+        ChatMessageRepository chatMessageRepository
     ) {
         this.meetingRepository = meetingRepository;
         this.userRepository = userRepository;
         this.actionResultRepository = actionResultRepository;
         this.meetingUserRepository = meetingUserRepository;
+        this.chatMessageRepository = chatMessageRepository;
     }
 
     public List<Meeting> getAllMeetings() {
@@ -153,6 +157,7 @@ public class MeetingService {
         }
         actionResultRepository.deleteByMeetingId(id);
         meetingUserRepository.deleteByMeetingId(id);
+        chatMessageRepository.deleteByMeetingId(id);
         meetingRepository.deleteById(id);
     }
 }

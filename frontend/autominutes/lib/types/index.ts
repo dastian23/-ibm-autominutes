@@ -97,3 +97,27 @@ export interface CustomActionRequest {
   name: string
   prompt: string
 }
+
+export interface ChatMessage {
+  id: number
+  meetingId: number
+  senderId: number
+  senderName: string | null
+  senderEmail: string
+  content: string | null
+  fileUrl: string | null
+  fileName: string | null
+  fileType: string | null
+  replyToId: number | null
+  replyToSenderName: string | null
+  replyToContent: string | null
+  createdAt: string
+}
+
+export interface SendMessageInput {
+  content?: string
+  fileUrl?: string
+  fileName?: string
+  fileType?: string
+  replyToId?: number
+}

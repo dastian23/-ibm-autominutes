@@ -3,6 +3,7 @@ import type {
   ActionResult,
   AuthCredentials,
   AuthSession,
+  ChatMessage,
   CustomActionRequest,
   ForgotPasswordInput,
   Meeting,
@@ -12,6 +13,7 @@ import type {
   MeetingUserInput,
   RegisterInput,
   ResetPasswordInput,
+  SendMessageInput,
   UpdateProfileInput,
   User,
 } from '@/lib/types'
@@ -62,6 +64,21 @@ export const meetingsApi = {
   delete: (id: number) => httpClient.del(`/meetings/${id}`),
   recent: (userId: number, limit = 5) =>
     httpClient.get<Meeting[]>(`/meetings/recent/${userId}?limit=${limit}`),
+}
+
+export const chatApi = {
+  list: (meetingId: number) =>
+    httpClient.get<ChatMessage[]>(`/meetings/${meetingId}/chat`),
+  send: (meetingId: number, input: SendMessageInput) =>
+    httpClient.post<ChatMessage>(`/meetings/${meetingId}/chat`, input),
+  uploadFile: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return httpClient.post<{ fileUrl: string; fileName: string; fileType: string }>(
+      '/upload',
+      formData,
+    )
+  },
 }
 
 export const meetingUsersApi = {
