@@ -9,6 +9,7 @@ import com.redevo.autominutes.model.CustomActionType;
 import com.redevo.autominutes.model.Meeting;
 import com.redevo.autominutes.model.MeetingUser;
 import com.redevo.autominutes.repository.MeetingRepository;
+import com.redevo.autominutes.service.ActionResultService;
 import com.redevo.autominutes.service.AiService;
 import com.redevo.autominutes.service.CustomActionTypeService;
 import com.redevo.autominutes.service.MeetingService;
@@ -17,8 +18,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/meetings")
@@ -29,13 +36,15 @@ public class MeetingController {
     private final AiService aiService;
     private final CustomActionTypeService customActionTypeService;
     private final MeetingRepository meetingRepository;
+    private final ActionResultService actionResultService;
 
-    public MeetingController(MeetingService meetingService, MeetingUserService meetingUserService, MeetingRepository meetingRepository, AiService aiService, CustomActionTypeService customActionTypeService) {
+    public MeetingController(MeetingService meetingService, MeetingUserService meetingUserService, MeetingRepository meetingRepository, AiService aiService, CustomActionTypeService customActionTypeService, ActionResultService actionResultService) {
         this.meetingService = meetingService;
         this.meetingUserService = meetingUserService;
         this.meetingRepository = meetingRepository;
         this.aiService = aiService;
         this.customActionTypeService = customActionTypeService;
+        this.actionResultService = actionResultService;
     }
 
     // GET /api/meetings?userId=X (optional filter by user)
@@ -93,6 +102,63 @@ public class MeetingController {
     public ResponseEntity<Void> summariseMeeting(@PathVariable Long id) {
         aiService.summariseMeeting(id);
         return ResponseEntity.accepted().build();
+    }
+
+    @GetMapping("/{id}/summarise/stream")
+    public SseEmitter streamSummarise(@PathVariable Long id) {
+        SseEmitter emitter = new SseEmitter(180_000L);
+
+        var existing = actionResultService.getActionResultsByMeetingId(id);
+        boolean allFilled = existing.size() > 0 && existing.stream()
+            .allMatch(r -> r.getResult() != null && !r.getResult().isBlank());
+
+        if (allFilled) {
+            try {
+                emitter.send(existing);
+                emitter.complete();
+            } catch (IOException e) {
+                emitter.completeWithError(e);
+            }
+            return emitter;
+        }
+
+        CompletableFuture<Void> future = aiService.summariseMeetingAsync(id);
+
+        future.whenComplete((result, ex) -> {
+            try {
+                if (ex != null) {
+                    emitter.completeWithError(ex);
+                } else {
+                    var results = actionResultService.getActionResultsByMeetingId(id);
+                    emitter.send(results);
+                    emitter.complete();
+                }
+            } catch (IOException e) {
+                emitter.completeWithError(e);
+            }
+        });
+
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "sse-keepalive-" + id);
+            t.setDaemon(true);
+            return t;
+        });
+
+        scheduler.scheduleAtFixedRate(() -> {
+            try {
+                emitter.send(SseEmitter.event().comment(""));
+            } catch (IOException e) {
+                scheduler.shutdown();
+            }
+        }, 10, 10, TimeUnit.SECONDS);
+
+        emitter.onCompletion(scheduler::shutdown);
+        emitter.onTimeout(() -> {
+            future.cancel(true);
+            scheduler.shutdown();
+        });
+
+        return emitter;
     }
 
     // POST /api/meetings/{id}/custom-actions

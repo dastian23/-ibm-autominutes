@@ -5,9 +5,6 @@ import { toast } from 'sonner'
 import { actionResultsApi, ApiError } from '@/lib/api'
 import type { ActionResult } from '@/lib/types'
 
-const POLL_INTERVAL_MS = 2000
-const POLL_MAX_DURATION_MS = 60000
-
 export function useActionResults(meetingId: number | null) {
   const [results, setResults] = useState<ActionResult[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -21,21 +18,12 @@ export function useActionResults(meetingId: number | null) {
     return data
   }
 
-  const pollUntilFilled = async () => {
-    const deadline = Date.now() + POLL_MAX_DURATION_MS
-    while (Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS))
-      const latest = await fetchResults()
-      if (latest.length > 0 && latest.every((r) => r.result?.trim().length)) return
-    }
-  }
-
   const reprocess = async () => {
     if (meetingId === null) return
     setIsProcessing(true)
     try {
-      await actionResultsApi.summarise(meetingId)
-      await pollUntilFilled()
+      const data = await actionResultsApi.streamResults(meetingId)
+      setResults(data)
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'AI processing failed')
     } finally {

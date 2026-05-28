@@ -22,10 +22,19 @@ export function useParticipants(meetingId: number | null) {
     }
   }
 
+  const remove = async (meetingUserId: number) => {
+    try {
+      await meetingUsersApi.remove(meetingUserId)
+      setParticipants((prev) => prev.filter((p) => p.id !== meetingUserId))
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not remove participant')
+    }
+  }
+
   useEffect(() => {
     refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meetingId])
 
-  return { participants, isLoading, refresh }
+  return { participants, isLoading, refresh, remove }
 }

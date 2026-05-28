@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import { meetingsApi, ApiError } from '@/lib/api'
 import type { Meeting } from '@/lib/types'
@@ -9,7 +9,7 @@ export function useMeeting(id: number | null) {
   const [meeting, setMeeting] = useState<Meeting | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (id === null) return
     setIsLoading(true)
     meetingsApi
@@ -20,6 +20,10 @@ export function useMeeting(id: number | null) {
       })
       .finally(() => setIsLoading(false))
   }, [id])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const updateFields = async (updates: { title?: string; description?: string }) => {
     if (!meeting) return
@@ -37,5 +41,5 @@ export function useMeeting(id: number | null) {
     }
   }
 
-  return { meeting, isLoading, updateFields }
+  return { meeting, isLoading, updateFields, refresh: load }
 }

@@ -21,9 +21,27 @@ export const usersApi = {
   list: () => httpClient.get<User[]>('/users'),
 }
 
+export interface MeetingFilterParams {
+  title?: string
+  sortBy?: 'title' | 'createdAt'
+  sortDir?: 'asc' | 'desc'
+  userId?: number
+}
+
+function buildFilterQuery(params: MeetingFilterParams): string {
+  const parts: string[] = []
+  if (params.title) parts.push(`title=${encodeURIComponent(params.title)}`)
+  if (params.sortBy) parts.push(`sortBy=${params.sortBy}`)
+  if (params.sortDir) parts.push(`sortDir=${params.sortDir}`)
+  if (params.userId !== undefined) parts.push(`userId=${params.userId}`)
+  return parts.length > 0 ? `?${parts.join('&')}` : ''
+}
+
 export const meetingsApi = {
   list: (userId?: number) =>
     httpClient.get<Meeting[]>(userId ? `/meetings?userId=${userId}` : '/meetings'),
+  listFiltered: (params: MeetingFilterParams) =>
+    httpClient.get<Meeting[]>(`/meetings/filter${buildFilterQuery(params)}`),
   get: (id: number) => httpClient.get<Meeting>(`/meetings/${id}`),
   create: (creatorId: number, input: MeetingCreateInput) =>
     httpClient.post<Meeting>(`/meetings?creatorId=${creatorId}`, input),
@@ -36,7 +54,10 @@ export const meetingUsersApi = {
   listForMeeting: (meetingId: number) =>
     httpClient.get<MeetingUser[]>(`/meetings/${meetingId}/users`),
   add: (input: MeetingUserInput) => httpClient.post<MeetingUser>('/meeting-users', input),
+  remove: (id: number) => httpClient.del(`/meeting-users/${id}`),
 }
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 export const actionResultsApi = {
   listForMeeting: (meetingId: number) =>
@@ -47,6 +68,29 @@ export const actionResultsApi = {
     httpClient.put<ActionResult>(`/action-results/${id}`, { result }),
   runCustom: (meetingId: number, input: CustomActionRequest) =>
     httpClient.post<ActionResult>(`/meetings/${meetingId}/custom-actions`, input),
+  streamResults: (meetingId: number): Promise<ActionResult[]> => {
+    return new Promise((resolve, reject) => {
+      const eventSource = new EventSource(`${API_BASE_URL}/meetings/${meetingId}/summarise/stream`)
+
+      let received = false
+
+      eventSource.onmessage = (event) => {
+        received = true
+        const data = JSON.parse(event.data) as ActionResult[]
+        eventSource.close()
+        resolve(data)
+      }
+
+      eventSource.onerror = () => {
+        if (received) return
+      }
+
+      setTimeout(() => {
+        eventSource.close()
+        if (!received) reject(new Error('AI processing timed out'))
+      }, 190_000)
+    })
+  },
 }
 
 export { ApiError } from './errors'

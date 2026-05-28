@@ -1,10 +1,27 @@
 'use client'
 
-import { use, useState } from 'react'
+import { use, useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
-import { ChevronLeft, Loader2, Pencil, Plus, Sparkles, Trash2, UserPlus, Users } from 'lucide-react'
+import { ChevronLeft, GripVertical, Loader2, Pencil, Plus, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react'
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  rectSortingStrategy,
+  useSortable,
+  arrayMove,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/templates/AppShell'
 import { Button } from '@/components/ui/button'
@@ -24,27 +41,79 @@ import {
 } from '@/components/ui/alert-dialog'
 import { InviteParticipantsDialog } from '@/components/organisms/InviteParticipantsDialog'
 import { CustomActionDialog } from '@/components/organisms/CustomActionDialog'
+import { TasksList, extractTaskAssignees, renameTaskAssignee } from '@/components/organisms/TasksList'
+import { PeopleSuggestions } from '@/components/organisms/PeopleSuggestions'
 import { useMeeting } from '@/hooks/useMeeting'
 import { useParticipants } from '@/hooks/useParticipants'
 import { useActionResults } from '@/hooks/useActionResults'
 import { useAuthStore } from '@/store/authStore'
-import { meetingsApi, ApiError } from '@/lib/api'
-import type { ActionResult, MeetingUser } from '@/lib/types'
+import { meetingsApi, meetingUsersApi, ApiError } from '@/lib/api'
+import type { ActionResult, MeetingUser, User } from '@/lib/types'
 
 export default function MeetingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const meetingId = Number(id)
   const router = useRouter()
   const currentUserId = useAuthStore((s) => s.user?.id)
-  const { meeting, isLoading, updateFields } = useMeeting(meetingId)
+  const { meeting, isLoading, updateFields, refresh: refreshMeeting } = useMeeting(meetingId)
   const { participants, isLoading: participantsLoading, refresh: refreshParticipants } =
     useParticipants(meetingId)
   const { results, isLoading: resultsLoading, isProcessing, reprocess, updateResult, addCustom } =
     useActionResults(meetingId)
+  const wasProcessingRef = useRef(isProcessing)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+
+  const taskAssignees = useMemo(() => {
+    const tasksResult = results.find(
+      (r) => r.actionType?.name?.toLowerCase() === 'tasks',
+    )
+    return tasksResult ? extractTaskAssignees(tasksResult.result) : []
+  }, [results])
+
+  useEffect(() => {
+    if (wasProcessingRef.current && !isProcessing) {
+      refreshMeeting()
+    }
+    wasProcessingRef.current = isProcessing
+  }, [isProcessing, refreshMeeting])
+
+  const handleRemoveParticipant = async (meetingUserId: number) => {
+    try {
+      await meetingUsersApi.remove(meetingUserId)
+      refreshParticipants()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not remove participant')
+    }
+  }
+
+  const handleLinkSuggestion = async (name: string, user: User) => {
+    const realName = user.name || user.email
+    try {
+      await meetingUsersApi.add({ meetingId, userId: user.id, role: 'Participant' })
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not invite user')
+      return
+    }
+    refreshParticipants()
+    const tasksResults = results.filter(
+      (r) => r.actionType?.name?.toLowerCase() === 'tasks',
+    )
+    await Promise.all(
+      tasksResults.map(async (r) => {
+        const newXml = renameTaskAssignee(r.result, name, realName)
+        if (newXml !== r.result) {
+          try {
+            await updateResult(r.id, newXml)
+          } catch {
+            // toast handled by hook
+          }
+        }
+      }),
+    )
+  }
 
   if (isLoading) {
     return (
@@ -100,11 +169,16 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
                 Created {format(new Date(meeting.createdAt), 'MMM d, yyyy')}
                 {meeting.creator?.name && <> · by {meeting.creator.name}</>}
               </p>
-              <EditableDescription
-                value={meeting.description ?? ''}
-                canEdit={isCreator}
-                onSave={(next) => updateFields({ description: next })}
-              />
+              <div className="flex items-start gap-3">
+                <EditableDescription
+                  value={meeting.description ?? ''}
+                  canEdit={isCreator}
+                  onSave={(next) => updateFields({ description: next })}
+                />
+                {(resultsLoading || isProcessing) && (
+                  <Loader2 className="text-primary mt-1 size-5 shrink-0 animate-spin" />
+                )}
+              </div>
             </div>
             {isCreator && (
               <Button
@@ -120,36 +194,11 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
           </header>
 
           <section className="grid gap-4 md:grid-cols-2">
-            <Card className="shadow-sm">
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Users className="text-muted-foreground size-4" />
-                  People
-                </CardTitle>
-                {isCreator && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setInviteOpen(true)}
-                    className="h-8"
-                  >
-                    <UserPlus className="size-4" />
-                    Invite
-                  </Button>
-                )}
-              </CardHeader>
-              <CardContent>
-                <PeopleList
-                  creatorName={meeting.creator?.name ?? meeting.creator?.email ?? 'Unknown'}
-                  creatorEmail={meeting.creator?.email ?? ''}
-                  participants={participants}
-                  loading={participantsLoading}
-                />
-              </CardContent>
-            </Card>
-
             <AiResults
-              results={results}
+              meetingId={meetingId}
+              results={results.filter(
+                (r) => r.actionType?.name !== 'Super-summarize',
+              )}
               isLoading={resultsLoading}
               isProcessing={isProcessing}
               canReprocess={isCreator}
@@ -157,8 +206,54 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
               onReprocess={reprocess}
               onUpdate={updateResult}
               onAddCustom={() => setCustomOpen(true)}
+              currentUserName={
+                currentUserId === meeting.creator?.id
+                  ? meeting.creator?.name ?? meeting.creator?.email ?? null
+                  : participants.find((p) => p.user?.id === currentUserId)?.user?.name ??
+                    participants.find((p) => p.user?.id === currentUserId)?.user?.email ??
+                    null
+              }
+              assignableUsers={getAssignableUsers(meeting.creator, participants)}
+              isCreator={isCreator}
             />
           </section>
+
+          <Card className="shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Users className="text-muted-foreground size-4" />
+                People
+              </CardTitle>
+              {isCreator && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setInviteOpen(true)}
+                  className="h-8"
+                >
+                  <UserPlus className="size-4" />
+                  Invite
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent>
+              <PeopleList
+                creatorName={meeting.creator?.name ?? meeting.creator?.email ?? 'Unknown'}
+                creatorEmail={meeting.creator?.email ?? ''}
+                participants={participants}
+                loading={participantsLoading}
+                canRemove={isCreator}
+                onRemove={handleRemoveParticipant}
+              />
+              {isCreator && taskAssignees.length > 0 && (
+                <PeopleSuggestions
+                  assigneeNames={taskAssignees}
+                  excludeUserIds={excludeUserIds}
+                  onLink={handleLinkSuggestion}
+                />
+              )}
+            </CardContent>
+          </Card>
         </article>
       </div>
 
@@ -197,7 +292,17 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
   )
 }
 
+function getAssignableUsers(creator: User | undefined, participants: MeetingUser[]): User[] {
+  const users: User[] = []
+  if (creator) users.push(creator)
+  for (const p of participants) {
+    if (p.user && !users.some((u) => u.id === p.user.id)) users.push(p.user)
+  }
+  return users
+}
+
 function AiResults({
+  meetingId,
   results,
   isLoading,
   isProcessing,
@@ -206,7 +311,11 @@ function AiResults({
   onReprocess,
   onUpdate,
   onAddCustom,
+  currentUserName,
+  assignableUsers,
+  isCreator,
 }: {
+  meetingId: number
   results: ActionResult[]
   isLoading: boolean
   isProcessing: boolean
@@ -215,8 +324,67 @@ function AiResults({
   onReprocess: () => void
   onUpdate: (id: number, text: string) => Promise<void>
   onAddCustom: () => void
+  currentUserName: string | null
+  assignableUsers: User[]
+  isCreator: boolean
 }) {
   const showLoader = isLoading || (isProcessing && results.length === 0)
+
+  const storageKey = `card-order-${meetingId}`
+  const [itemOrder, setItemOrder] = useState<number[]>(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(itemOrder))
+    } catch {
+      /* localStorage not available */
+    }
+  }, [storageKey, itemOrder])
+
+  const sortedResults = useMemo(() => {
+    const map = new Map(results.map((r) => [r.id, r]))
+    const ordered: ActionResult[] = []
+    const added = new Set<number>()
+    for (const id of itemOrder) {
+      if (map.has(id)) {
+        ordered.push(map.get(id)!)
+        added.add(id)
+      }
+    }
+    for (const r of results) {
+      if (!added.has(r.id)) ordered.push(r)
+    }
+    return ordered
+  }, [results, itemOrder])
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  )
+
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event
+      if (!over || active.id === over.id) return
+
+      const oldIndex = sortedResults.findIndex((r) => r.id === active.id)
+      const newIndex = sortedResults.findIndex((r) => r.id === over.id)
+      if (oldIndex === -1 || newIndex === -1) return
+
+      const reordered = arrayMove(sortedResults, oldIndex, newIndex)
+      setItemOrder(reordered.map((r) => r.id))
+    },
+    [sortedResults],
+  )
 
   if (showLoader) {
     return (
@@ -255,17 +423,35 @@ function AiResults({
   }
 
   return (
-    <>
-      {results.map((result) => (
-        <ResultCard
-          key={result.id}
-          result={result}
-          canEdit={canReprocess}
-          onUpdate={onUpdate}
-        />
-      ))}
-      {canAddCustom && <AddCustomCard onClick={onAddCustom} />}
-    </>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={handleDragEnd}
+    >
+      <SortableContext
+        items={sortedResults.map((r) => r.id)}
+        strategy={rectSortingStrategy}
+      >
+        <div className="grid gap-4 md:grid-cols-2 md:col-span-2">
+          {sortedResults.map((result) => (
+            <ResultCard
+              key={result.id}
+              result={result}
+              canEdit={canReprocess}
+              onUpdate={onUpdate}
+              currentUserName={currentUserName}
+              assignableUsers={assignableUsers}
+              isCreator={isCreator}
+            />
+          ))}
+          {canAddCustom && (
+            <div className="md:col-span-2">
+              <AddCustomCard onClick={onAddCustom} />
+            </div>
+          )}
+        </div>
+      </SortableContext>
+    </DndContext>
   )
 }
 
@@ -288,14 +474,34 @@ function ResultCard({
   result,
   canEdit,
   onUpdate,
+  currentUserName,
+  assignableUsers,
+  isCreator,
 }: {
   result: ActionResult
   canEdit: boolean
   onUpdate: (id: number, text: string) => Promise<void>
+  currentUserName: string | null
+  assignableUsers: User[]
+  isCreator: boolean
 }) {
   const [isEditing, setIsEditing] = useState(false)
   const [text, setText] = useState(result.result)
   const [saving, setSaving] = useState(false)
+
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: result.id })
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
 
   const startEdit = () => {
     setText(result.result)
@@ -320,47 +526,71 @@ function ResultCard({
   }
 
   const title = result.actionType?.name ?? result.customActionType?.name ?? 'Untitled'
+  const isTasks = result.actionType?.name?.toLowerCase() === 'tasks'
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-base">{title}</CardTitle>
-        {canEdit && !isEditing && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={startEdit}
-            className="text-muted-foreground hover:text-foreground h-8"
-            aria-label="Edit"
-          >
-            <Pencil className="size-4" />
-          </Button>
-        )}
-      </CardHeader>
-      <CardContent>
-        {isEditing ? (
-          <div className="space-y-3">
-            <Textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={8}
-              autoFocus
-              className="font-mono text-sm leading-relaxed"
-            />
-            <div className="flex items-center gap-2">
-              <Button size="sm" onClick={save} disabled={saving || text.trim().length === 0}>
-                {saving ? 'Saving…' : 'Save'}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={cancel} disabled={saving}>
-                Cancel
-              </Button>
-            </div>
+    <div ref={setNodeRef} style={style} className={isDragging ? 'opacity-50' : ''}>
+      <Card className="shadow-sm max-h-[440px] flex flex-col">
+        <CardHeader className="flex flex-row items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {canEdit && (
+              <button
+                type="button"
+                className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing touch-none self-stretch flex items-center"
+                aria-label="Drag to reorder"
+                {...attributes}
+                {...listeners}
+              >
+                <GripVertical className="size-4" />
+              </button>
+            )}
+            <CardTitle className="text-base truncate">{title}</CardTitle>
           </div>
-        ) : (
-          <RichResult text={result.result} />
-        )}
-      </CardContent>
-    </Card>
+          {canEdit && !isEditing && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={startEdit}
+              className="text-muted-foreground hover:text-foreground h-8 shrink-0"
+              aria-label="Edit"
+            >
+              <Pencil className="size-4" />
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="overflow-y-auto flex-1 min-h-0">
+          {isEditing ? (
+            <div className="space-y-3">
+              <Textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                rows={8}
+                autoFocus
+                className="font-mono text-sm leading-relaxed"
+              />
+              <div className="flex items-center gap-2">
+                <Button size="sm" onClick={save} disabled={saving || text.trim().length === 0}>
+                  {saving ? 'Saving…' : 'Save'}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={cancel} disabled={saving}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : isTasks ? (
+            <TasksList
+              xml={result.result}
+              currentUserName={currentUserName}
+              assignableUsers={assignableUsers}
+              isCreator={isCreator}
+              onSave={(newXml) => onUpdate(result.id, newXml)}
+            />
+          ) : (
+            <RichResult text={result.result} />
+          )}
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
@@ -614,7 +844,7 @@ function EditableDescription({
           variant="ghost"
           size="sm"
           onClick={start}
-          className="text-muted-foreground hover:text-foreground h-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          className="text-muted-foreground hover:text-foreground h-8"
           aria-label="Edit description"
         >
           <Pencil className="size-4" />
@@ -629,11 +859,15 @@ function PeopleList({
   creatorEmail,
   participants,
   loading,
+  canRemove,
+  onRemove,
 }: {
   creatorName: string
   creatorEmail: string
   participants: MeetingUser[]
   loading: boolean
+  canRemove?: boolean
+  onRemove?: (id: number) => void
 }) {
   return (
     <ul className="divide-border -mx-2 divide-y">
@@ -650,19 +884,87 @@ function PeopleList({
         </li>
       )}
       {participants.map((p) => (
-        <li key={p.id} className="flex items-center justify-between px-2 py-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">
-              {p.user?.name || p.user?.email || 'Unknown user'}
-            </p>
-            {p.user?.name && p.user?.email && (
-              <p className="text-muted-foreground truncate text-xs">{p.user.email}</p>
-            )}
-          </div>
-          <span className="text-muted-foreground text-xs">{p.role || 'Participant'}</span>
-        </li>
+        <ParticipantRow
+          key={p.id}
+          participant={p}
+          canRemove={canRemove}
+          onRemove={onRemove}
+        />
       ))}
     </ul>
+  )
+}
+
+function ParticipantRow({
+  participant,
+  canRemove,
+  onRemove,
+}: {
+  participant: MeetingUser
+  canRemove?: boolean
+  onRemove?: (id: number) => void
+}) {
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [removing, setRemoving] = useState(false)
+
+  const displayName = participant.user?.name || participant.user?.email || 'Unknown user'
+
+  const handleConfirmRemove = async () => {
+    setRemoving(true)
+    try {
+      await onRemove?.(participant.id)
+      setConfirmOpen(false)
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  return (
+    <>
+      <li className="group flex items-center justify-between gap-2 px-2 py-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{displayName}</p>
+          {participant.user?.name && participant.user?.email && (
+            <p className="text-muted-foreground truncate text-xs">{participant.user.email}</p>
+          )}
+        </div>
+        {canRemove && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setConfirmOpen(true)}
+            className="text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 size-7 shrink-0 p-0"
+            aria-label="Remove participant"
+          >
+            <X className="size-3.5" />
+          </Button>
+        )}
+        <span className="text-muted-foreground shrink-0 text-xs">
+          {participant.role || 'Participant'}
+        </span>
+      </li>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {displayName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              They will no longer have access to this meeting.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmRemove}
+              disabled={removing}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {removing ? 'Removing…' : 'Remove'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }
 

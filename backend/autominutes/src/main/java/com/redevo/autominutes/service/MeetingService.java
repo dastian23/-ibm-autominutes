@@ -7,11 +7,19 @@ import com.redevo.autominutes.repository.ActionResultRepository;
 import com.redevo.autominutes.repository.MeetingRepository;
 import com.redevo.autominutes.repository.MeetingUserRepository;
 import com.redevo.autominutes.repository.UserRepository;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+
+import com.redevo.autominutes.model.MeetingUser;
 
 @Service
 public class MeetingService {
@@ -34,29 +42,72 @@ public class MeetingService {
     }
 
     public List<Meeting> getAllMeetings() {
-        return meetingRepository.findAll();
+        List<Meeting> meetings = meetingRepository.findAll();
+        meetings.forEach(m ->
+            m.setParticipantCount(meetingUserRepository.findByMeetingId(m.getId()).size())
+        );
+        return meetings;
     }
 
     public Meeting getMeetingById(Long id) {
-        return meetingRepository.findById(id)
+        Meeting meeting = meetingRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Meeting not found with id: " + id));
+        meeting.setParticipantCount(meetingUserRepository.findByMeetingId(id).size());
+        return meeting;
     }
 
     public List<Meeting> getMeetingsForUser(Long userId) {
-        return meetingRepository.findByCreatorIdOrParticipant(userId);
+        List<Meeting> meetings = meetingRepository.findByCreatorIdOrParticipant(userId);
+        meetings.forEach(m ->
+            m.setParticipantCount(meetingUserRepository.findByMeetingId(m.getId()).size())
+        );
+        return meetings;
     }
 
     public List<Meeting> getMeetingsByFilter(MeetingFilter filter) {
-        if (filter.getTitle() != null) {
-            return meetingRepository.findByTitle(filter.getTitle());
+        Specification<Meeting> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (filter.getTitle() != null && !filter.getTitle().isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("title")),
+                    "%" + filter.getTitle().toLowerCase() + "%"));
+            }
+
+            if (filter.getCreatorId() != null) {
+                predicates.add(cb.equal(root.get("creator").get("id"), filter.getCreatorId()));
+            }
+
+            if (filter.getUserId() != null) {
+                Predicate creatorPred = cb.equal(root.get("creator").get("id"), filter.getUserId());
+
+                Subquery<Long> subquery = query.subquery(Long.class);
+                Root<MeetingUser> muRoot = subquery.from(MeetingUser.class);
+                subquery.select(muRoot.get("meeting").get("id"))
+                    .where(cb.equal(muRoot.get("user").get("id"), filter.getUserId()));
+
+                predicates.add(cb.or(creatorPred, root.get("id").in(subquery)));
+            }
+
+            if (filter.getStartDate() != null && filter.getEndDate() != null) {
+                predicates.add(cb.between(root.get("createdAt"),
+                    filter.getStartDate(), filter.getEndDate()));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Sort sort = Sort.unsorted();
+        if (filter.getSortBy() != null && !filter.getSortBy().isBlank()) {
+            Sort.Direction direction = "desc".equalsIgnoreCase(filter.getSortDir())
+                ? Sort.Direction.DESC : Sort.Direction.ASC;
+            sort = Sort.by(direction, filter.getSortBy());
         }
-        if (filter.getCreatorId() != null) {
-            return meetingRepository.findByCreatorId(filter.getCreatorId());
-        }
-        if (filter.getStartDate() != null && filter.getEndDate() != null) {
-            return meetingRepository.findByCreatedAtBetween(filter.getStartDate(), filter.getEndDate());
-        }
-        return meetingRepository.findAll();
+
+        List<Meeting> meetings = meetingRepository.findAll(spec, sort);
+        meetings.forEach(m ->
+            m.setParticipantCount(meetingUserRepository.findByMeetingId(m.getId()).size())
+        );
+        return meetings;
     }
 
     public Meeting createMeeting(MeetingDto meetingDto) {

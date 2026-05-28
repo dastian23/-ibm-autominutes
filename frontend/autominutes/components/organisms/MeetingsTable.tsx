@@ -46,7 +46,7 @@ export function MeetingsTable({ meetings }: { meetings: Meeting[] }) {
                 {format(new Date(meeting.createdAt), 'MMM d, yyyy')}
               </TableCell>
               <TableCell className="text-muted-foreground hidden text-sm md:table-cell">
-                {meeting.participants?.length ?? 0}
+                {meeting.participantCount}
               </TableCell>
               <TableCell>
                 <ChevronRight className="text-muted-foreground size-4" />

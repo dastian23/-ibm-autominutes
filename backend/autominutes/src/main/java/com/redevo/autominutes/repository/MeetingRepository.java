@@ -2,13 +2,14 @@ package com.redevo.autominutes.repository;
 
 import com.redevo.autominutes.model.Meeting;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
-public interface MeetingRepository extends JpaRepository<Meeting, Long>  {
+public interface MeetingRepository extends JpaRepository<Meeting, Long>, JpaSpecificationExecutor<Meeting>  {
     List<Meeting> findByTitle(String title);
 
     List<Meeting> findByCreatedAtBetween(LocalDateTime start, LocalDateTime end);

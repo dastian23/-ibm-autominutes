@@ -19,6 +19,8 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @ConditionalOnProperty(name = "USE_MOCK_AI", havingValue = "false", matchIfMissing = true)
@@ -37,6 +39,7 @@ public class OllamaAiService implements AiService {
             Just give a direct, concise answer to the user's instruction based on the transcript.
             """;
 
+    private final ConcurrentHashMap<Long, CompletableFuture<Void>> pendingJobs = new ConcurrentHashMap<>();
     private final ChatModel chatModel;
     private final ActionResultRepository actionResultRepository;
     private final ActionTypeRepository actionTypeRepository;
@@ -58,6 +61,19 @@ public class OllamaAiService implements AiService {
     }
 
     @Override
+    public CompletableFuture<Void> summariseMeetingAsync(Long meetingId) {
+        return pendingJobs.computeIfAbsent(meetingId, id ->
+            CompletableFuture.runAsync(() -> {
+                try {
+                    summariseMeeting(id);
+                } finally {
+                    pendingJobs.remove(id);
+                }
+            })
+        );
+    }
+
+    @Override
     public void summariseMeeting(Long meetingId) {
         Meeting meeting = meetingRepository.findMeetingById(meetingId);
         List<ActionType> allTypes = actionTypeRepository.findAll();
@@ -74,6 +90,19 @@ public class OllamaAiService implements AiService {
                 continue;
             }
             upsertActionResult(meeting, type, resultText, existing);
+        }
+
+        String superSummary = actionResultRepository.findByMeetingId(meetingId).stream()
+            .filter(ar -> ar.getActionType() != null && "Super-summarize".equals(ar.getActionType().getName()))
+            .map(ActionResult::getResult)
+            .filter(r -> r != null && !r.isBlank())
+            .findFirst()
+            .orElse(null);
+
+        if (superSummary != null && (meeting.getDescription() == null || meeting.getDescription().isBlank())) {
+            String truncated = superSummary.length() > 50 ? superSummary.substring(0, 50) : superSummary;
+            meeting.setDescription(truncated);
+            meetingRepository.save(meeting);
         }
     }
 

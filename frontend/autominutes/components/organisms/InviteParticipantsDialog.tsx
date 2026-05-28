@@ -93,12 +93,18 @@ export function InviteParticipantsDialog({
               {users.map((user) => (
                 <li key={user.id}>
                   <label className="hover:bg-muted/40 flex cursor-pointer items-center gap-3 rounded-md px-2 py-2">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(user.id)}
-                      onChange={() => toggle(user.id)}
-                      className="accent-primary size-4"
-                    />
+                    <div
+                      onClick={() => toggle(user.id)}
+                      className={`size-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                        selected.includes(user.id)
+                          ? 'bg-primary border-primary'
+                          : 'border-muted-foreground'
+                      }`}
+                    >
+                      {selected.includes(user.id) && (
+                        <div className="size-2 rounded-full bg-white" />
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{user.name || user.email}</p>
                       {user.name && (

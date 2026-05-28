@@ -28,6 +28,9 @@ public class Meeting {
     // Automatically set to current utc+0 time when a new meeting is created
     private LocalDateTime createdAt = LocalDateTime.now(java.time.ZoneOffset.UTC);
 
+    @Transient
+    private int participantCount;
+
     public Meeting() {}
 
     public Meeting(Long id, String title, String description, User creator, String transcript, LocalDateTime createdAt) {
@@ -58,6 +61,9 @@ public class Meeting {
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
+    public int getParticipantCount() {
+        return participantCount;
+    }
 
     // Setters
     public void setId(Long id) {
@@ -77,5 +83,8 @@ public class Meeting {
     }
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+    public void setParticipantCount(int participantCount) {
+        this.participantCount = participantCount;
     }
 }
