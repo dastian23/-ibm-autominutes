@@ -209,6 +209,80 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
           </button>
         </div>
       )}
+
+      <div className="flex items-center gap-2 border-t border-border p-2">
+        <label className="cursor-pointer">
+          <input
+            type="file"
+            className="hidden"
+            accept="image/*,.pdf,.doc,.docx,.txt,.csv,.xlsx"
+            onChange={handleFileUpload}
+            disabled={uploading}
+          />
+          {uploading ? (
+            <Loader2 className="text-muted-foreground size-5 animate-spin" />
+          ) : (
+            <Paperclip className="text-muted-foreground hover:text-foreground size-5" />
+          )}
+        </label>
+        <Input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={editing ? 'Edit message…' : 'Type a message…'}
+          className="h-8 text-sm"
+        />
+        <Button
+          size="icon-sm"
+          onClick={handleSend}
+          disabled={!text.trim()}
+          className="size-8 rounded-full"
+        >
+          <ArrowUp className="size-4" />
+        </Button>
+      </div>
+
+      {preview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70"
+          onClick={() => setPreview(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-[90vw]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="absolute -top-10 right-0 flex gap-2">
+              <button
+                onClick={() => setPreview(null)}
+                className="flex items-center gap-1 rounded-md bg-white/20 px-3 py-1 text-sm text-white backdrop-blur hover:bg-white/30"
+              >
+                <ArrowLeft className="size-4" />
+                Back
+              </button>
+            </div>
+            {preview.isImage ? (
+              <img
+                src={preview.url}
+                alt={preview.name}
+                className="max-h-[85vh] max-w-[85vw] rounded object-contain"
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-4 rounded-lg bg-background p-8">
+                <File className="size-16 text-muted-foreground" />
+                <p className="text-lg font-medium">{preview.name}</p>
+                <a
+                  href={preview.url}
+                  download={preview.name}
+                  className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-primary-foreground hover:bg-primary/90"
+                >
+                  <Download className="size-4" />
+                  Download
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
