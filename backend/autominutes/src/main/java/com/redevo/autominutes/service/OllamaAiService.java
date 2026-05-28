@@ -126,9 +126,14 @@ public class OllamaAiService implements AiService {
     }
 
     private String runSingleAction(String transcript, String instruction) {
-        Prompt prompt = buildSingleActionPrompt(transcript, instruction);
-        ChatResponse response = chatModel.call(prompt);
-        return response.getResult().getOutput().getText().trim();
+        try {
+            Prompt prompt = buildSingleActionPrompt(transcript, instruction);
+            ChatResponse response = chatModel.call(prompt);
+            return response.getResult().getOutput().getText().trim();
+        } catch (Exception e) {
+            System.err.println("[Ollama] Failed to process action: " + e.getMessage());
+            return null;
+        }
     }
 
     private void upsertActionResult(

@@ -16,11 +16,7 @@ export function useChat(meetingId: number) {
   const [connected, setConnected] = useState(false)
   const [loading, setLoading] = useState(true)
   const clientRef = useRef<Client | null>(null)
-  const messagesRef = useRef<ChatMessage[]>([])
-
-  useEffect(() => {
-    messagesRef.current = messages
-  }, [messages])
+  const tempId = useRef(0)
 
   useEffect(() => {
     chatApi.list(meetingId)
@@ -59,14 +55,34 @@ export function useChat(meetingId: number) {
 
   const sendMessage = useCallback(
     async (input: SendMessageInput) => {
-      if (!token) return
+      if (!token || !user) return
+
+      tempId.current -= 1
+      const optimistic: ChatMessage = {
+        id: tempId.current,
+        meetingId,
+        senderId: user.id,
+        senderName: user.name,
+        senderEmail: user.email,
+        content: input.content ?? null,
+        fileUrl: input.fileUrl ?? null,
+        fileName: input.fileName ?? null,
+        fileType: input.fileType ?? null,
+        replyToId: input.replyToId ?? null,
+        replyToSenderName: null,
+        replyToContent: null,
+        createdAt: new Date().toISOString(),
+      }
+      setMessages((prev) => [...prev, optimistic])
+
       try {
-        await chatApi.send(meetingId, input)
+        const saved = await chatApi.send(meetingId, input)
+        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? saved : m)))
       } catch {
-        // ignore
+        setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
       }
     },
-    [meetingId, token],
+    [meetingId, token, user],
   )
 
   return { messages, connected, loading, sendMessage }

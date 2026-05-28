@@ -189,16 +189,25 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
           placeholder="Type a message…"
           className="h-8 text-sm"
         />
-        <Button
-          size="icon-sm"
-          onClick={handleSend}
-          disabled={!text.trim()}
-        >
-          <Send className="size-4" />
-        </Button>
+          <Button
+              size="icon-sm"
+              onClick={handleSend}
+              disabled={!text.trim()}
+              className="flex items-center justify-center"
+            >
+              <Send className="size-3.5" />
+            </Button>
       </div>
     </div>
   )
+}
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '')
+
+function resolveFileUrl(url: string | null): string | null {
+  if (!url) return null
+  if (url.startsWith('http')) return url
+  return `${API_BASE}${url}`
 }
 
 function ChatBubble({
@@ -212,6 +221,7 @@ function ChatBubble({
 }) {
   const time = format(new Date(msg.createdAt), 'HH:mm')
   const senderName = msg.senderName ?? msg.senderEmail
+  const fileUrl = resolveFileUrl(msg.fileUrl)
 
   return (
     <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
@@ -234,21 +244,21 @@ function ChatBubble({
               : 'bg-muted text-foreground'
           }`}
         >
-          {msg.fileUrl && (
+          {fileUrl && (
             <div className="mb-1">
               {msg.fileType?.startsWith('image/') ? (
                 <img
-                  src={msg.fileUrl}
+                  src={fileUrl}
                   alt={msg.fileName ?? 'image'}
                   className="max-h-48 rounded object-contain"
                 />
               ) : (
                 <a
-                  href={msg.fileUrl}
+                  href={fileUrl}
                   download={msg.fileName}
                   className="flex items-center gap-1.5 underline underline-offset-2 hover:no-underline"
                 >
-                  {msg.fileType?.startsWith('image/') ? <Image className="size-4" /> : <File className="size-4" />}
+                  <File className="size-4" />
                   {msg.fileName ?? 'Download file'}
                 </a>
               )}
