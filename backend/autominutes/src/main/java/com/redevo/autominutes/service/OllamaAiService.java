@@ -21,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Service
@@ -92,7 +93,7 @@ public class OllamaAiService implements AiService {
                 synchronized (this) {
                     upsertActionResult(meeting, type, resultText, existing);
                 }
-            }))
+            }).orTimeout(120, TimeUnit.SECONDS))
             .collect(Collectors.toList());
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();

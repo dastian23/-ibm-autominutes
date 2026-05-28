@@ -121,7 +121,7 @@ export const actionResultsApi = {
       setTimeout(() => {
         eventSource.close()
         if (!received) reject(new Error('AI processing timed out'))
-      }, 190_000)
+      }, 310_000)
     })
   },
 }

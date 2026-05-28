@@ -114,7 +114,7 @@ public class MeetingController {
 
     @GetMapping("/{id}/summarise/stream")
     public SseEmitter streamSummarise(@PathVariable Long id) {
-        SseEmitter emitter = new SseEmitter(180_000L);
+        SseEmitter emitter = new SseEmitter(300_000L);
 
         var existing = actionResultService.getActionResultsByMeetingId(id);
         boolean allFilled = existing.size() > 0 && existing.stream()
