@@ -203,11 +203,12 @@ export function MeetingChat({ meetingId }: { meetingId: number }) {
 }
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '')
+const SERVER_BASE = API_BASE.replace(/\/api$/, '')
 
 function resolveFileUrl(url: string | null): string | null {
   if (!url) return null
   if (url.startsWith('http')) return url
-  return `${API_BASE}${url}`
+  return `${SERVER_BASE}${url}`
 }
 
 const IMAGE_EXTENSIONS = /\.(jpe?g|png|gif|webp|bmp|svg|heic|avif)$/i
