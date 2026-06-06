@@ -8,6 +8,10 @@ export function setTokenGetter(fn: () => string | null) {
   getToken = fn
 }
 
+export function getAuthToken(): string | null {
+  return getToken ? getToken() : null
+}
+
 async function request<T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,

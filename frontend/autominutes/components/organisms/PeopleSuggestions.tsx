@@ -187,7 +187,7 @@ function UnmatchedRow({
           {open && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-              <div className="border-border bg-popover absolute right-0 top-9 z-20 max-h-56 min-w-48 overflow-y-auto rounded-md border p-1 shadow-md">
+              <div className="border-border bg-popover absolute right-0 top-9 z-20 max-h-80 min-w-48 overflow-y-auto rounded-md border p-1 shadow-md">
                 {users.length === 0 ? (
                   <p className="text-muted-foreground px-2 py-1.5 text-xs">No users available.</p>
                 ) : (

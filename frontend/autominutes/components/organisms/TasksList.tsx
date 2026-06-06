@@ -1,8 +1,15 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Check } from 'lucide-react'
 import type { User } from '@/lib/types'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE'
 
@@ -168,60 +175,26 @@ function AssigneeSelect({
   current: string | null
   onChange: (name: string | null) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const label = current || 'Unassigned'
-
-  const handlePick = (name: string | null) => {
-    onChange(name)
-    setOpen(false)
-  }
-
   return (
-    <div className="relative inline-block">
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="hover:text-foreground inline-flex items-center gap-0.5 bg-transparent focus:outline-none"
-      >
-        <span className="truncate">{label}</span>
-        <ChevronDown className="size-3 opacity-60" />
-      </button>
-      {open && (
-        <>
-          <div
-            className="fixed inset-0 z-10"
-            onClick={() => setOpen(false)}
-          />
-          <div className="border-border bg-popover absolute left-0 top-5 z-20 min-w-36 rounded-md border p-1 shadow-md">
-            <button
-              type="button"
-              onClick={() => handlePick(null)}
-              className="hover:bg-muted text-foreground/80 flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs"
-            >
-              {current === null && <Check className="size-3" />}
-              <span className={current === null ? '' : 'ml-5'}>Unassigned</span>
-            </button>
-            {users.map((u) => {
-              const name = displayName(u)
-              const selected = current ? matchesUser(current, name) : false
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => handlePick(name)}
-                  className="hover:bg-muted text-foreground flex w-full items-center gap-2 rounded px-2 py-1.5 text-xs"
-                >
-                  {selected && <Check className="size-3" />}
-                  <span className={selected ? '' : 'ml-5'}>{name}</span>
-                </button>
-              )
-            })}
-          </div>
-        </>
-      )}
-    </div>
+    <Select
+      value={current || ''}
+      onValueChange={(name) => onChange(name || null)}
+    >
+      <SelectTrigger className="!h-auto !border-none !bg-transparent !p-0 !gap-0.5 text-xs text-muted-foreground hover:text-foreground dark:!bg-transparent dark:hover:text-foreground [&_svg:last-child]:size-3 [&_svg:last-child]:opacity-60">
+        <SelectValue placeholder="Unassigned" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="">Unassigned</SelectItem>
+        {users.map((u) => {
+          const name = displayName(u)
+          return (
+            <SelectItem key={u.id} value={name}>
+              {name}
+            </SelectItem>
+          )
+        })}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -272,7 +245,7 @@ export function renameTaskAssignee(xml: string, fromName: string, toName: string
   return changed ? serializeTasks(updated) : xml
 }
 
-function parseTasks(xml: string): ParsedTask[] {
+export function parseTasks(xml: string): ParsedTask[] {
   const trimmed = xml.trim()
   if (!trimmed.startsWith('<')) return []
   try {
@@ -304,7 +277,7 @@ function normalizeStatus(raw: string | null): TaskStatus {
   return 'TODO'
 }
 
-function serializeTasks(tasks: ParsedTask[]): string {
+export function serializeTasks(tasks: ParsedTask[]): string {
   const lines = tasks.map((t) => {
     const parts = [`    <description>${escapeXml(t.description)}</description>`]
     if (t.assignee) parts.push(`    <assignee>${escapeXml(t.assignee)}</assignee>`)
@@ -314,7 +287,7 @@ function serializeTasks(tasks: ParsedTask[]): string {
   return `<result>\n${lines.join('\n')}\n</result>`
 }
 
-function escapeXml(s: string): string {
+export function escapeXml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

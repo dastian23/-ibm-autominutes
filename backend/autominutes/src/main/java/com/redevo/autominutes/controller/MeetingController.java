@@ -113,24 +113,31 @@ public class MeetingController {
     }
 
     @GetMapping("/{id}/summarise/stream")
-    public SseEmitter streamSummarise(@PathVariable Long id) {
+    public SseEmitter streamSummarise(@PathVariable Long id,
+        @RequestParam(defaultValue = "false") boolean force) {
         SseEmitter emitter = new SseEmitter(300_000L);
 
-        var existing = actionResultService.getActionResultsByMeetingId(id);
-        boolean allFilled = existing.size() > 0 && existing.stream()
-            .allMatch(r -> r.getResult() != null && !r.getResult().isBlank());
+        CompletableFuture<Void> future;
 
-        if (allFilled) {
-            try {
-                emitter.send(existing);
-                emitter.complete();
-            } catch (IOException e) {
-                emitter.completeWithError(e);
+        if (force) {
+            future = aiService.forceSummariseMeetingAsync(id);
+        } else {
+            var existing = actionResultService.getActionResultsByMeetingId(id);
+            boolean allFilled = existing.size() > 0 && existing.stream()
+                .allMatch(r -> r.getResult() != null && !r.getResult().isBlank());
+
+            if (allFilled) {
+                try {
+                    emitter.send(existing);
+                    emitter.complete();
+                } catch (IOException e) {
+                    emitter.completeWithError(e);
+                }
+                return emitter;
             }
-            return emitter;
-        }
 
-        CompletableFuture<Void> future = aiService.summariseMeetingAsync(id);
+            future = aiService.summariseMeetingAsync(id);
+        }
 
         future.whenComplete((result, ex) -> {
             try {

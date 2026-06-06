@@ -31,10 +31,19 @@ export function useParticipants(meetingId: number | null) {
     }
   }
 
+  const updateRole = async (meetingUserId: number, role: string) => {
+    try {
+      await meetingUsersApi.update(meetingUserId, { role })
+      await refresh()
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Could not update role')
+    }
+  }
+
   useEffect(() => {
     refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meetingId])
 
-  return { participants, isLoading, refresh, remove }
+  return { participants, isLoading, refresh, remove, updateRole }
 }

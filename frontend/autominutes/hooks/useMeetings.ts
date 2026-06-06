@@ -16,6 +16,8 @@ export function useMeetings() {
   const [sortBy, setSortBy] = useState<SortField>('createdAt')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
 
+  const [isInitialLoad, setIsInitialLoad] = useState(true)
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const fetchMeetings = useCallback(() => {
@@ -32,7 +34,10 @@ export function useMeetings() {
       .catch((err) => {
         toast.error(err instanceof ApiError ? err.message : 'Could not load meetings')
       })
-      .finally(() => setIsLoading(false))
+      .finally(() => {
+        setIsLoading(false)
+        setIsInitialLoad(false)
+      })
   }, [userId, searchQuery, sortBy, sortDir])
 
   useEffect(() => {
@@ -53,6 +58,7 @@ export function useMeetings() {
   return {
     meetings,
     isLoading,
+    isInitialLoad,
     searchQuery,
     setSearchQuery,
     sortBy,

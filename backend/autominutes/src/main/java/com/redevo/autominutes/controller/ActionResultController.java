@@ -51,7 +51,7 @@ public class ActionResultController {
     }
 
     // POST /api/meetings/{meetingId}/action-results?action_type_id=X
-    @PostMapping("/api/meetings/{meetingId}/action-results")
+    @PostMapping("/meeting/{meetingId}/action-results")
     public ResponseEntity<ActionResult> runAction(
         @PathVariable Long meetingId,
         @RequestParam("action_type_id") Long actionTypeId

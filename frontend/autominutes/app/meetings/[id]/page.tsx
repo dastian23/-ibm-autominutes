@@ -4,7 +4,7 @@ import { use, useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
-import { ChevronLeft, GripVertical, Loader2, Pencil, Plus, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { ChevronLeft, FileText, GripVertical, Loader2, Pencil, Plus, Sparkles, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   DndContext,
   closestCenter,
@@ -41,7 +41,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { InviteParticipantsDialog } from '@/components/organisms/InviteParticipantsDialog'
 import { CustomActionDialog } from '@/components/organisms/CustomActionDialog'
-import { TasksList, extractTaskAssignees, renameTaskAssignee } from '@/components/organisms/TasksList'
+import { TasksList, extractTaskAssignees, renameTaskAssignee, parseTasks, serializeTasks, escapeXml } from '@/components/organisms/TasksList'
 import { PeopleSuggestions } from '@/components/organisms/PeopleSuggestions'
 import { MeetingChat } from '@/components/organisms/MeetingChat'
 import { useMeeting } from '@/hooks/useMeeting'
@@ -57,15 +57,17 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
   const router = useRouter()
   const currentUserId = useAuthStore((s) => s.user?.id)
   const { meeting, isLoading, updateFields, refresh: refreshMeeting } = useMeeting(meetingId)
-  const { participants, isLoading: participantsLoading, refresh: refreshParticipants } =
+  const { participants, isLoading: participantsLoading, refresh: refreshParticipants, updateRole } =
     useParticipants(meetingId)
-  const { results, isLoading: resultsLoading, isProcessing, reprocess, updateResult, addCustom } =
+  const { results, isLoading: resultsLoading, isProcessing, reprocess, forceReprocess, updateResult, addCustom } =
     useActionResults(meetingId)
   const wasProcessingRef = useRef(isProcessing)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [editingTranscript, setEditingTranscript] = useState(false)
+  const [transcriptSaved, setTranscriptSaved] = useState(false)
 
   const taskAssignees = useMemo(() => {
     const tasksResult = results.find(
@@ -77,9 +79,10 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     if (wasProcessingRef.current && !isProcessing) {
       refreshMeeting()
+      refreshParticipants()
     }
     wasProcessingRef.current = isProcessing
-  }, [isProcessing, refreshMeeting])
+  }, [isProcessing, refreshMeeting, refreshParticipants])
 
   const handleRemoveParticipant = async (meetingUserId: number) => {
     try {
@@ -92,12 +95,40 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
 
   const handleLinkSuggestion = async (name: string, user: User) => {
     const realName = user.name || user.email
+    let meetingUserId: number | null = null
     try {
-      await meetingUsersApi.add({ meetingId, userId: user.id, role: 'Participant' })
+      const mu = await meetingUsersApi.add({ meetingId, userId: user.id, role: 'Participant' })
+      meetingUserId = mu.id
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Could not invite user')
       return
     }
+
+    if (meetingUserId) {
+      const extractRolesResult = results.find(
+        (r) => r.actionType?.name?.toLowerCase() === 'extract roles',
+      )
+      if (extractRolesResult?.result) {
+        try {
+          const doc = new DOMParser().parseFromString(
+            `<root>${extractRolesResult.result}</root>`,
+            'text/xml',
+          )
+          const persons = Array.from(doc.getElementsByTagName('person'))
+          for (const p of persons) {
+            const pName = p.getElementsByTagName('name')[0]?.textContent?.trim()
+            const pRole = p.getElementsByTagName('role')[0]?.textContent?.trim()
+            if (pName?.toLowerCase() === name.toLowerCase() && pRole) {
+              await meetingUsersApi.update(meetingUserId, { role: pRole })
+              break
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+      }
+    }
+
     refreshParticipants()
     const tasksResults = results.filter(
       (r) => r.actionType?.name?.toLowerCase() === 'tasks',
@@ -198,7 +229,7 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
             <AiResults
               meetingId={meetingId}
               results={results.filter(
-                (r) => r.actionType?.name !== 'Super-summarize',
+                (r) => r.actionType?.name !== 'Super-summarize' && r.actionType?.name !== 'Extract Roles',
               )}
               isLoading={resultsLoading}
               isProcessing={isProcessing}
@@ -220,6 +251,54 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
           </section>
 
           <Card className="shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <FileText className="text-muted-foreground size-4" />
+                Transcript
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                {transcriptSaved && !editingTranscript && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setTranscriptSaved(false)
+                      forceReprocess()
+                    }}
+                    disabled={isProcessing}
+                    className="gap-1.5"
+                  >
+                    <Sparkles className="size-3.5" />
+                    {isProcessing ? 'Processing…' : 'Reprocess with AI'}
+                  </Button>
+                )}
+                {!editingTranscript && isCreator && meeting.transcript && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditingTranscript(true)}
+                    className="text-muted-foreground h-8 gap-1.5 text-xs"
+                  >
+                    <Pencil className="size-3.5" />
+                    Edit
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              <EditableTranscript
+                value={meeting.transcript ?? ''}
+                canEdit={isCreator && editingTranscript}
+                onSave={async (next) => {
+                  await updateFields({ transcript: next })
+                  setTranscriptSaved(true)
+                  setEditingTranscript(false)
+                }}
+                onCancel={() => setEditingTranscript(false)}
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm overflow-visible">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Users className="text-muted-foreground size-4" />
@@ -245,6 +324,8 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
                 loading={participantsLoading}
                 canRemove={isCreator}
                 onRemove={handleRemoveParticipant}
+                onUpdateRole={updateRole}
+                currentUserId={currentUserId}
               />
               {isCreator && taskAssignees.length > 0 && (
                 <PeopleSuggestions
@@ -264,6 +345,7 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
         open={inviteOpen}
         onOpenChange={setInviteOpen}
         onInvited={refreshParticipants}
+        results={results}
       />
 
       <CustomActionDialog
@@ -508,7 +590,12 @@ function ResultCard({
   }
 
   const startEdit = () => {
-    setText(result.result)
+    if (isTasks) {
+      const tasks = parseTasks(result.result)
+      setText(tasks.map((t) => t.description).join('\n'))
+    } else {
+      setText(stripXml(result.result))
+    }
     setIsEditing(true)
   }
 
@@ -520,7 +607,26 @@ function ResultCard({
   const save = async () => {
     setSaving(true)
     try {
-      await onUpdate(result.id, text)
+      let newXml: string
+      if (isTasks) {
+        const oldTasks = parseTasks(result.result)
+        const descriptions = text.split('\n').filter(Boolean)
+        const updatedTasks = oldTasks.map((t, i) => ({
+          ...t,
+          description: descriptions[i] ?? t.description,
+        }))
+        while (updatedTasks.length < descriptions.length) {
+          updatedTasks.push({
+            description: descriptions[updatedTasks.length],
+            assignee: null,
+            status: 'TODO' as const,
+          })
+        }
+        newXml = serializeTasks(updatedTasks)
+      } else {
+        newXml = wrapInXml(result.actionType?.name ?? '', text)
+      }
+      await onUpdate(result.id, newXml)
       setIsEditing(false)
     } catch {
       // toast handled by hook; stay in edit mode
@@ -594,6 +700,24 @@ function ResultCard({
       </Card>
     </div>
   )
+}
+
+function stripXml(text: string): string {
+  return text.replace(/<[^>]*>/g, '').trim()
+}
+
+function wrapInXml(typeName: string, text: string): string {
+  const escaped = escapeXml(text)
+  switch (typeName?.toLowerCase()) {
+    case 'summary':
+      return `<result>\n  <summary>\n${escaped}\n  </summary>\n</result>`
+    case 'decisions':
+      return `<result>\n  <decision>\n${escaped}\n  </decision>\n</result>`
+    case 'extract roles':
+      return `<result>\n  <person>\n${escaped}\n  </person>\n</result>`
+    default:
+      return escaped
+  }
 }
 
 type AiField = { label: string; value: string | AiField[] }
@@ -766,7 +890,7 @@ function EditableTitle({
           variant="ghost"
           size="sm"
           onClick={start}
-          className="text-muted-foreground hover:text-foreground mt-1 h-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          className="text-muted-foreground hover:text-foreground mt-1 h-8"
           aria-label="Edit title"
         >
           <Pencil className="size-4" />
@@ -856,6 +980,80 @@ function EditableDescription({
   )
 }
 
+function EditableTranscript({
+  value,
+  canEdit,
+  onSave,
+  onCancel,
+}: {
+  value: string
+  canEdit: boolean
+  onSave: (next: string) => Promise<void>
+  onCancel: () => void
+}) {
+  const [draft, setDraft] = useState(value)
+  const [saving, setSaving] = useState(false)
+  const taRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    setDraft(value)
+  }, [value])
+
+  const autoResize = (el: HTMLTextAreaElement) => {
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }
+
+  useEffect(() => {
+    if (canEdit && taRef.current) autoResize(taRef.current)
+  }, [canEdit])
+
+  const save = async () => {
+    if (draft === value) {
+      onCancel()
+      return
+    }
+    setSaving(true)
+    try {
+      await onSave(draft)
+    } catch {
+      // toast handled by hook
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (canEdit) {
+    return (
+      <div className="space-y-3">
+        <textarea
+          ref={taRef}
+          value={draft}
+          onChange={(e) => { setDraft(e.target.value); autoResize(e.target) }}
+          className="border-border bg-muted/30 flex w-full resize-none overflow-hidden rounded-lg border px-4 py-3 font-mono text-sm leading-relaxed outline-none focus:ring-2 focus:ring-primary/30"
+          autoFocus
+        />
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={save} disabled={saving || draft.trim().length === 0}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onCancel} disabled={saving}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!value) return <p className="text-muted-foreground text-sm italic">No transcript</p>
+
+  return (
+    <pre className="bg-muted/30 max-h-[400px] overflow-y-auto whitespace-pre-wrap rounded-lg p-4 font-mono text-sm leading-relaxed">
+      {value}
+    </pre>
+  )
+}
+
 function PeopleList({
   creatorName,
   creatorEmail,
@@ -863,6 +1061,8 @@ function PeopleList({
   loading,
   canRemove,
   onRemove,
+  onUpdateRole,
+  currentUserId,
 }: {
   creatorName: string
   creatorEmail: string
@@ -870,6 +1070,8 @@ function PeopleList({
   loading: boolean
   canRemove?: boolean
   onRemove?: (id: number) => void
+  onUpdateRole?: (id: number, role: string) => void
+  currentUserId?: number
 }) {
   return (
     <ul className="divide-border -mx-2 divide-y">
@@ -891,6 +1093,8 @@ function PeopleList({
           participant={p}
           canRemove={canRemove}
           onRemove={onRemove}
+          onUpdateRole={onUpdateRole}
+          currentUserId={currentUserId}
         />
       ))}
     </ul>
@@ -901,13 +1105,21 @@ function ParticipantRow({
   participant,
   canRemove,
   onRemove,
+  onUpdateRole,
+  currentUserId,
 }: {
   participant: MeetingUser
   canRemove?: boolean
   onRemove?: (id: number) => void
+  onUpdateRole?: (id: number, role: string) => void
+  currentUserId?: number
 }) {
+  const isSelf = participant.user?.id === currentUserId
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [editingRole, setEditingRole] = useState(false)
+  const [roleDraft, setRoleDraft] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
 
   const displayName = participant.user?.name || participant.user?.email || 'Unknown user'
 
@@ -921,6 +1133,29 @@ function ParticipantRow({
     }
   }
 
+  const startEditing = () => {
+    setRoleDraft(participant.role || '')
+    setEditingRole(true)
+  }
+
+  const saveRole = () => {
+    if (roleDraft !== (participant.role || '') && roleDraft.trim()) {
+      onUpdateRole?.(participant.id, roleDraft.trim())
+    }
+    setEditingRole(false)
+  }
+
+  const cancelEditing = () => {
+    setEditingRole(false)
+  }
+
+  useEffect(() => {
+    if (editingRole && inputRef.current) {
+      inputRef.current.focus()
+      inputRef.current.select()
+    }
+  }, [editingRole])
+
   return (
     <>
       <li className="group flex items-center justify-between gap-2 px-2 py-2">
@@ -930,20 +1165,44 @@ function ParticipantRow({
             <p className="text-muted-foreground truncate text-xs">{participant.user.email}</p>
           )}
         </div>
-        {canRemove && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setConfirmOpen(true)}
-            className="text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 size-7 shrink-0 p-0"
-            aria-label="Remove participant"
-          >
-            <X className="size-3.5" />
-          </Button>
-        )}
-        <span className="text-muted-foreground shrink-0 text-xs">
-          {participant.role || 'Participant'}
-        </span>
+        <div className="flex items-center gap-2">
+          {editingRole ? (
+            <Input
+              ref={inputRef}
+              value={roleDraft}
+              onChange={(e) => setRoleDraft(e.target.value)}
+              onBlur={saveRole}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') saveRole()
+                if (e.key === 'Escape') cancelEditing()
+              }}
+              className="h-7 w-40 text-xs"
+            />
+          ) : isSelf ? (
+            <button
+              onClick={startEditing}
+              className="text-muted-foreground hover:text-foreground shrink-0 text-xs underline decoration-dotted underline-offset-2 cursor-pointer"
+              title="Click to edit your role"
+            >
+              {participant.role || 'Participant'}
+            </button>
+          ) : (
+            <span className="text-muted-foreground shrink-0 text-xs">
+              {participant.role || 'Participant'}
+            </span>
+          )}
+          {canRemove && !editingRole && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmOpen(true)}
+              className="text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 size-7 shrink-0 p-0"
+              aria-label="Remove participant"
+            >
+              <X className="size-3.5" />
+            </Button>
+          )}
+        </div>
       </li>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

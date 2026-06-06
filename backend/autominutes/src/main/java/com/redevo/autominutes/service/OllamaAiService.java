@@ -4,16 +4,17 @@ import com.redevo.autominutes.model.ActionResult;
 import com.redevo.autominutes.model.ActionType;
 import com.redevo.autominutes.model.CustomActionType;
 import com.redevo.autominutes.model.Meeting;
+import com.redevo.autominutes.model.MeetingUser;
 import com.redevo.autominutes.repository.ActionResultRepository;
 import com.redevo.autominutes.repository.ActionTypeRepository;
 import com.redevo.autominutes.repository.CustomActionTypeRepository;
 import com.redevo.autominutes.repository.MeetingRepository;
+import com.redevo.autominutes.repository.MeetingUserRepository;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -21,11 +22,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 @Service
-@ConditionalOnProperty(name = "USE_MOCK_AI", havingValue = "false", matchIfMissing = true)
 public class OllamaAiService implements AiService {
 
     private static final String SYSTEM_TEXT_ACTION = """
@@ -47,19 +45,22 @@ public class OllamaAiService implements AiService {
     private final ActionTypeRepository actionTypeRepository;
     private final CustomActionTypeRepository customActionTypeRepository;
     private final MeetingRepository meetingRepository;
+    private final MeetingUserRepository meetingUserRepository;
 
     public OllamaAiService(
         ChatModel chatModel,
         ActionResultRepository actionResultRepository,
         ActionTypeRepository actionTypeRepository,
         CustomActionTypeRepository customActionTypeRepository,
-        MeetingRepository meetingRepository
+        MeetingRepository meetingRepository,
+        MeetingUserRepository meetingUserRepository
     ) {
         this.chatModel = chatModel;
         this.actionResultRepository = actionResultRepository;
         this.actionTypeRepository = actionTypeRepository;
         this.customActionTypeRepository = customActionTypeRepository;
         this.meetingRepository = meetingRepository;
+        this.meetingUserRepository = meetingUserRepository;
     }
 
     @Override
@@ -76,6 +77,21 @@ public class OllamaAiService implements AiService {
     }
 
     @Override
+    public CompletableFuture<Void> forceSummariseMeetingAsync(Long meetingId) {
+        CompletableFuture<Void> existing = pendingJobs.remove(meetingId);
+        if (existing != null) {
+            existing.cancel(true);
+        }
+        actionResultRepository.deleteByMeetingId(meetingId);
+        meetingUserRepository.deleteByMeetingId(meetingId);
+        meetingRepository.findById(meetingId).ifPresent(m -> {
+            m.setDescription(null);
+            meetingRepository.save(m);
+        });
+        return summariseMeetingAsync(meetingId);
+    }
+
+    @Override
     public void summariseMeeting(Long meetingId) {
         Meeting meeting = meetingRepository.findMeetingById(meetingId);
         List<ActionType> allTypes = actionTypeRepository.findAll();
@@ -86,17 +102,11 @@ public class OllamaAiService implements AiService {
 
         List<ActionResult> existing = actionResultRepository.findByMeetingId(meeting.getId());
 
-        List<CompletableFuture<Void>> futures = allTypes.stream()
-            .map(type -> CompletableFuture.runAsync(() -> {
-                String resultText = runSingleAction(meeting.getTranscript(), type.getPrompt());
-                if (resultText == null || resultText.isBlank()) return;
-                synchronized (this) {
-                    upsertActionResult(meeting, type, resultText, existing);
-                }
-            }).orTimeout(120, TimeUnit.SECONDS))
-            .collect(Collectors.toList());
-
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        for (ActionType type : allTypes) {
+            String resultText = runSingleAction(meeting.getTranscript(), type.getPrompt());
+            if (resultText == null || resultText.isBlank()) continue;
+            upsertActionResult(meeting, type, resultText, existing);
+        }
 
         String superSummary = actionResultRepository.findByMeetingId(meetingId).stream()
             .filter(ar -> ar.getActionType() != null && "Super-summarize".equals(ar.getActionType().getName()))
@@ -109,6 +119,57 @@ public class OllamaAiService implements AiService {
             String truncated = superSummary.length() > 50 ? superSummary.substring(0, 50) : superSummary;
             meeting.setDescription(truncated);
             meetingRepository.save(meeting);
+        }
+
+        extractRolesFromResult(meeting);
+    }
+
+    private void extractRolesFromResult(Meeting meeting) {
+        try {
+            List<ActionResult> results = actionResultRepository.findByMeetingId(meeting.getId());
+            String xml = results.stream()
+                .filter(ar -> ar.getActionType() != null && "Extract Roles".equals(ar.getActionType().getName()))
+                .map(ActionResult::getResult)
+                .filter(r -> r != null && !r.isBlank())
+                .findFirst()
+                .orElse(null);
+            if (xml == null) return;
+
+            List<MeetingUser> participants = meetingUserRepository.findByMeetingId(meeting.getId());
+            if (participants.isEmpty()) return;
+
+            String lowerXml = xml.toLowerCase();
+            int idx = 0;
+            while (true) {
+                int nameStart = lowerXml.indexOf("<name>", idx);
+                if (nameStart < 0) break;
+                int nameEnd = lowerXml.indexOf("</name>", nameStart);
+                if (nameEnd < 0) break;
+                String extractedName = xml.substring(nameStart + 6, nameEnd).trim();
+
+                int roleStart = lowerXml.indexOf("<role>", nameEnd);
+                if (roleStart < 0) break;
+                int roleEnd = lowerXml.indexOf("</role>", roleStart);
+                if (roleEnd < 0) break;
+                String extractedRole = xml.substring(roleStart + 6, roleEnd).trim();
+
+                idx = roleEnd + 7;
+
+                if (extractedName.isEmpty() || extractedRole.isEmpty()) continue;
+
+                for (MeetingUser mu : participants) {
+                    if (mu.getUser() == null) continue;
+                    String userName = mu.getUser().getName();
+                    if (userName == null) continue;
+                    if (userName.equalsIgnoreCase(extractedName)) {
+                        mu.setRole(extractedRole);
+                        meetingUserRepository.save(mu);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[Ollama] Failed to extract roles: " + e.getMessage());
         }
     }
 

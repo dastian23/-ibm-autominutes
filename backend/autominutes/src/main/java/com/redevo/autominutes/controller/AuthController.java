@@ -5,6 +5,7 @@ import com.redevo.autominutes.dto.*;
 import com.redevo.autominutes.model.User;
 import com.redevo.autominutes.repository.UserRepository;
 import com.redevo.autominutes.service.EmailService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,6 +24,9 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final EmailService emailService;
+
+    @Value("${app.reset-password.base-url:http://localhost:3000}")
+    private String resetPasswordBaseUrl;
 
     public AuthController(UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
@@ -55,6 +59,9 @@ public class AuthController {
         }
         if (dto.getEmail() == null || dto.getEmail().isBlank()) {
             return ResponseEntity.badRequest().body("Email is required");
+        }
+        if (!dto.getEmail().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            return ResponseEntity.badRequest().body("Invalid email format");
         }
         if (dto.getPassword() == null || dto.getPassword().length() < 6) {
             return ResponseEntity.badRequest().body("Password must be at least 6 characters");
@@ -91,7 +98,7 @@ public class AuthController {
         user.setResetTokenExpiry(LocalDateTime.now(ZoneOffset.UTC).plusHours(1));
         userRepository.save(user);
 
-        String resetLink = "http://localhost:3000/reset-password?token=" + resetToken;
+        String resetLink = resetPasswordBaseUrl + "/reset-password?token=" + resetToken;
         emailService.sendPasswordResetEmail(user.getEmail(), resetLink);
 
         return ResponseEntity.ok("If the email exists, a reset link has been sent");

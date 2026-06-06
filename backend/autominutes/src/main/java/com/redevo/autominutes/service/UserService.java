@@ -4,6 +4,7 @@ import com.redevo.autominutes.dto.UserDto;
 import com.redevo.autominutes.dto.UserFilter;
 import com.redevo.autominutes.model.User;
 import com.redevo.autominutes.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,9 +13,11 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // Operation: Get all users
@@ -28,7 +31,7 @@ public class UserService {
             return userRepository.findByStatus(filter.getStatus());
         }
         if (filter.getIsAdmin() != null) {
-            return userRepository.findByIsAdmin(filter.getIsAdmin());
+            return userRepository.findByAdmin(filter.getIsAdmin());
         }
         return userRepository.findAll();
     }
@@ -38,7 +41,7 @@ public class UserService {
         User user = new User();
         user.setName(dto.getName());
         user.setEmail(dto.getEmail());
-        user.setPassword(dto.getPassword());
+        user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setIsAdmin(dto.getAdmin());
         user.setStatus(dto.getStatus());
         return userRepository.save(user);
@@ -49,7 +52,9 @@ public class UserService {
         User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found: " + id));
         user.setName(dto.getName());
         user.setEmail(dto.getEmail());
-        user.setPassword(dto.getPassword());
+        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        }
         user.setIsAdmin(dto.getAdmin());
         user.setStatus(dto.getStatus());
         return userRepository.save(user);

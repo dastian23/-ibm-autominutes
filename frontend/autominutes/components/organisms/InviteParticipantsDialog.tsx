@@ -14,7 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usersApi, meetingUsersApi, ApiError } from '@/lib/api'
-import type { User } from '@/lib/types'
+import type { ActionResult, User } from '@/lib/types'
 
 export function InviteParticipantsDialog({
   meetingId,
@@ -22,12 +22,14 @@ export function InviteParticipantsDialog({
   open,
   onOpenChange,
   onInvited,
+  results,
 }: {
   meetingId: number
   excludeUserIds: number[]
   open: boolean
   onOpenChange: (open: boolean) => void
   onInvited: () => void
+  results?: ActionResult[]
 }) {
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(false)
@@ -56,11 +58,41 @@ export function InviteParticipantsDialog({
   const handleInvite = async () => {
     setSubmitting(true)
     try {
-      await Promise.all(
+      const meetingUsers = await Promise.all(
         selected.map((userId) =>
           meetingUsersApi.add({ meetingId, userId, role: 'Participant' }),
         ),
       )
+
+      const extractRolesResult = results?.find(
+        (r) => r.actionType?.name?.toLowerCase() === 'extract roles',
+      )
+
+      if (extractRolesResult?.result && meetingUsers.length > 0) {
+        try {
+          const doc = new DOMParser().parseFromString(
+            `<root>${extractRolesResult.result}</root>`,
+            'text/xml',
+          )
+          const persons = Array.from(doc.getElementsByTagName('person'))
+
+          for (const mu of meetingUsers) {
+            const userName = mu.user?.name
+            if (!userName) continue
+            for (const p of persons) {
+              const pName = p.getElementsByTagName('name')[0]?.textContent?.trim()
+              const pRole = p.getElementsByTagName('role')[0]?.textContent?.trim()
+              if (pName?.toLowerCase() === userName.toLowerCase() && pRole) {
+                await meetingUsersApi.update(mu.id, { role: pRole })
+                break
+              }
+            }
+          }
+        } catch {
+          // ignore parse errors
+        }
+      }
+
       onInvited()
       onOpenChange(false)
     } catch (err) {

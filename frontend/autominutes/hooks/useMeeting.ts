@@ -25,12 +25,12 @@ export function useMeeting(id: number | null) {
     load()
   }, [load])
 
-  const updateFields = async (updates: { title?: string; description?: string }) => {
+  const updateFields = async (updates: { title?: string; description?: string; transcript?: string }) => {
     if (!meeting) return
     const payload = {
       title: updates.title ?? meeting.title,
       description: updates.description ?? meeting.description ?? '',
-      transcript: meeting.transcript ?? '',
+      transcript: updates.transcript ?? meeting.transcript ?? '',
     }
     try {
       const updated = await meetingsApi.update(meeting.id, payload)

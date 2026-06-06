@@ -31,6 +31,19 @@ export function useActionResults(meetingId: number | null) {
     }
   }
 
+  const forceReprocess = async () => {
+    if (meetingId === null) return
+    setIsProcessing(true)
+    try {
+      const data = await actionResultsApi.streamResults(meetingId, true)
+      setResults(data)
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'AI processing failed')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
   const updateResult = async (id: number, text: string) => {
     try {
       await actionResultsApi.update(id, text)
@@ -70,5 +83,5 @@ export function useActionResults(meetingId: number | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meetingId])
 
-  return { results, isLoading, isProcessing, reprocess, updateResult, addCustom }
+  return { results, isLoading, isProcessing, reprocess, forceReprocess, updateResult, addCustom }
 }

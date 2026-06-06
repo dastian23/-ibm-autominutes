@@ -1,4 +1,4 @@
-import { httpClient } from './client'
+import { httpClient, getAuthToken } from './client'
 import type {
   ActionResult,
   AuthCredentials,
@@ -87,6 +87,8 @@ export const meetingUsersApi = {
   listForMeeting: (meetingId: number) =>
     httpClient.get<MeetingUser[]>(`/meetings/${meetingId}/users`),
   add: (input: MeetingUserInput) => httpClient.post<MeetingUser>('/meeting-users', input),
+  update: (id: number, input: Partial<MeetingUserInput>) =>
+    httpClient.put<MeetingUser>(`/meeting-users/${id}`, input),
   remove: (id: number) => httpClient.del(`/meeting-users/${id}`),
 }
 
@@ -101,9 +103,17 @@ export const actionResultsApi = {
     httpClient.put<ActionResult>(`/action-results/${id}`, { result }),
   runCustom: (meetingId: number, input: CustomActionRequest) =>
     httpClient.post<ActionResult>(`/meetings/${meetingId}/custom-actions`, input),
-  streamResults: (meetingId: number): Promise<ActionResult[]> => {
+  streamResults: (meetingId: number, force = false): Promise<ActionResult[]> => {
     return new Promise((resolve, reject) => {
-      const eventSource = new EventSource(`${API_BASE_URL}/meetings/${meetingId}/summarise/stream`)
+      const token = getAuthToken()
+      const params = new URLSearchParams()
+      if (token) params.set('token', token)
+      if (force) params.set('force', 'true')
+      const qs = params.toString()
+      const url = qs
+        ? `${API_BASE_URL}/meetings/${meetingId}/summarise/stream?${qs}`
+        : `${API_BASE_URL}/meetings/${meetingId}/summarise/stream`
+      const eventSource = new EventSource(url)
 
       let received = false
 
@@ -116,6 +126,8 @@ export const actionResultsApi = {
 
       eventSource.onerror = () => {
         if (received) return
+        eventSource.close()
+        reject(new Error('AI processing connection failed'))
       }
 
       setTimeout(() => {

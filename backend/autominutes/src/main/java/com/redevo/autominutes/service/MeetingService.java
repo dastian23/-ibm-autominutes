@@ -146,6 +146,7 @@ public class MeetingService {
                 .orElseThrow(() -> new RuntimeException("Meeting not found with id: " + id));
         meeting.setTitle(dto.getTitle());
         meeting.setDescription(dto.getDescription());
+        meeting.setTranscript(dto.getTranscript());
 
         return meetingRepository.save(meeting);
     }

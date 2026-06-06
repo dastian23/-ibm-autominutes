@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { Plus, NotebookPen, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
+import { Plus, NotebookPen, Search, ArrowUp, ArrowDown } from 'lucide-react'
 import { AppShell } from '@/components/templates/AppShell'
 import { MeetingsTable } from '@/components/organisms/MeetingsTable'
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,7 @@ export default function MeetingsPage() {
   const {
     meetings,
     isLoading,
+    isInitialLoad,
     searchQuery,
     setSearchQuery,
     sortBy,
@@ -31,7 +32,7 @@ export default function MeetingsPage() {
 
   const handleCreate = () => router.push('/meetings/new')
 
-  if (isLoading && meetings.length === 0) {
+  if (isInitialLoad && isLoading && meetings.length === 0) {
     return (
       <AppShell>
         <div className="space-y-4">
