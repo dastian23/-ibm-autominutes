@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/authStore'
 import type { ChatMessage, SendMessageInput } from '@/lib/types'
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '')
+const SERVER_BASE_URL = API_BASE_URL.replace(/\/api$/, '')
 
 export function useChat(meetingId: number) {
   const user = useAuthStore((s) => s.user)
@@ -29,7 +30,7 @@ export function useChat(meetingId: number) {
     if (!token) return
 
     const client = new Client({
-      webSocketFactory: () => new SockJS(`${API_BASE_URL}/ws`),
+      webSocketFactory: () => new SockJS(`${SERVER_BASE_URL}/ws`),
       connectHeaders: { Authorization: `Bearer ${token}` },
       onConnect: () => {
         setConnected(true)

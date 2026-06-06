@@ -33,12 +33,23 @@ export function useActionResults(meetingId: number | null) {
 
   const forceReprocess = async () => {
     if (meetingId === null) return
+    setResults([])
     setIsProcessing(true)
     try {
       const data = await actionResultsApi.streamResults(meetingId, true)
       setResults(data)
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'AI processing failed')
+    } catch (firstErr) {
+      const msg = firstErr instanceof Error ? firstErr.message : String(firstErr)
+      const shouldRetry = /connection failed|timed out/i.test(msg)
+      if (shouldRetry) {
+        try {
+          const data = await actionResultsApi.streamResults(meetingId, false)
+          setResults(data)
+          return
+        } catch {
+        }
+      }
+      toast.error('AI processing failed')
     } finally {
       setIsProcessing(false)
     }

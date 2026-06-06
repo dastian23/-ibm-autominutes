@@ -16,6 +16,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -77,6 +78,7 @@ public class OllamaAiService implements AiService {
     }
 
     @Override
+    @Transactional
     public CompletableFuture<Void> forceSummariseMeetingAsync(Long meetingId) {
         CompletableFuture<Void> existing = pendingJobs.remove(meetingId);
         if (existing != null) {

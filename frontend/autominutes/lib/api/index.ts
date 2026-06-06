@@ -104,36 +104,74 @@ export const actionResultsApi = {
   runCustom: (meetingId: number, input: CustomActionRequest) =>
     httpClient.post<ActionResult>(`/meetings/${meetingId}/custom-actions`, input),
   streamResults: (meetingId: number, force = false): Promise<ActionResult[]> => {
+    const token = getAuthToken()
+    const params = new URLSearchParams()
+    if (force) params.set('force', 'true')
+    const qs = params.toString()
+    const url = qs
+      ? `${API_BASE_URL}/meetings/${meetingId}/summarise/stream?${qs}`
+      : `${API_BASE_URL}/meetings/${meetingId}/summarise/stream`
+
     return new Promise((resolve, reject) => {
-      const token = getAuthToken()
-      const params = new URLSearchParams()
-      if (token) params.set('token', token)
-      if (force) params.set('force', 'true')
-      const qs = params.toString()
-      const url = qs
-        ? `${API_BASE_URL}/meetings/${meetingId}/summarise/stream?${qs}`
-        : `${API_BASE_URL}/meetings/${meetingId}/summarise/stream`
-      const eventSource = new EventSource(url)
-
-      let received = false
-
-      eventSource.onmessage = (event) => {
-        received = true
-        const data = JSON.parse(event.data) as ActionResult[]
-        eventSource.close()
-        resolve(data)
-      }
-
-      eventSource.onerror = () => {
-        if (received) return
-        eventSource.close()
-        reject(new Error('AI processing connection failed'))
-      }
-
-      setTimeout(() => {
-        eventSource.close()
-        if (!received) reject(new Error('AI processing timed out'))
+      const controller = new AbortController()
+      const timer = setTimeout(() => {
+        controller.abort()
+        reject(new Error('AI processing timed out'))
       }, 310_000)
+
+      fetch(url, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: controller.signal,
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            throw new Error(`AI processing failed (${response.status})`)
+          }
+
+          const reader = response.body?.getReader()
+          if (!reader) {
+            throw new Error('No response body')
+          }
+
+          const decoder = new TextDecoder()
+          let buffer = ''
+          let received = false
+
+          const read = async (): Promise<void> => {
+            const { done, value } = await reader.read()
+            if (done) {
+              if (!received) reject(new Error('AI processing connection failed'))
+              return
+            }
+
+            buffer += decoder.decode(value, { stream: true })
+            const parts = buffer.split('\n')
+            buffer = parts.pop() || ''
+
+            for (const line of parts) {
+              if (line.startsWith('data:')) {
+                try {
+                  const data = JSON.parse(line.slice(5).trim()) as ActionResult[]
+                  received = true
+                  clearTimeout(timer)
+                  controller.abort()
+                  resolve(data)
+                  return
+                } catch {
+                }
+              }
+            }
+
+            return read()
+          }
+
+          return read()
+        })
+        .catch((err) => {
+          clearTimeout(timer)
+          if (err.name === 'AbortError') return
+          reject(err instanceof Error ? err : new Error('AI processing connection failed'))
+        })
     })
   },
 }
