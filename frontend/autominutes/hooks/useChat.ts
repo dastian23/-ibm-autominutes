@@ -84,7 +84,16 @@ export function useChat(meetingId: number) {
 
       try {
         const saved = await chatApi.send(meetingId, input)
-        setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? saved : m)))
+        setMessages((prev) => {
+          const withoutOptimistic = prev.filter((m) => m.id !== optimistic.id)
+          const existsIdx = withoutOptimistic.findIndex((m) => m.id === saved.id)
+          if (existsIdx >= 0) {
+            const copy = [...withoutOptimistic]
+            copy[existsIdx] = saved
+            return copy
+          }
+          return [...withoutOptimistic, saved]
+        })
       } catch {
         setMessages((prev) => prev.filter((m) => m.id !== optimistic.id))
       }
